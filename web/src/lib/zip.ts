@@ -4,6 +4,7 @@
 export interface ZipEntry {
   name: string;
   text: () => Promise<string>;
+  bytes: () => Promise<Uint8Array>;
 }
 
 export async function readZip(file: Blob): Promise<ZipEntry[]> {
@@ -40,15 +41,13 @@ export async function readZip(file: Blob): Promise<ZipEntry[]> {
     const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
     const data = buf.subarray(start, start + size);
 
-    entries.push({
-      name,
-      text: async () => {
-        if (method === 0) return utf8.decode(data);
-        if (method !== 8) throw new Error(`${name}: Komprimierung wird nicht unterstützt.`);
-        const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-        return new Response(stream).text();
-      },
-    });
+    const bytes = async () => {
+      if (method === 0) return data;
+      if (method !== 8) throw new Error(`${name}: Komprimierung wird nicht unterstützt.`);
+      const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return new Uint8Array(await new Response(stream).arrayBuffer());
+    };
+    entries.push({ name, bytes, text: async () => utf8.decode(await bytes()) });
   }
   return entries;
 }

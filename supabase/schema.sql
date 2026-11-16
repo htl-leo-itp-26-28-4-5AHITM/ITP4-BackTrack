@@ -61,6 +61,18 @@ create table if not exists public.tracks (
   created_at timestamptz not null default now()
 );
 create index if not exists tracks_einheit_idx on public.tracks (einheit_id);
+
+-- Wearables (Issue #14): Herkunft der Daten und Kennung gegen doppelte Aktivitäten.
+-- points enthält seit dem Wearable-Import optional weitere Werte:
+--   [zeit_ms, lat, lon, puls, höhe_m, kadenz, temperatur_c, tempo_ms, strecke_m, leistung_w] (null = nicht gemessen)
+alter table public.tracks add column if not exists start_ms bigint;
+alter table public.tracks add column if not exists fingerprint text; -- "start_ms:lat:lon" des ersten Punkts, Vergleich mit Toleranz in import.ts
+alter table public.tracks add column if not exists source_format text check (source_format in ('gpx', 'tcx', 'fit', 'json'));
+alter table public.tracks add column if not exists source_name text;
+alter table public.tracks add column if not exists sport text;
+alter table public.tracks add column if not exists device text;
+alter table public.tracks add column if not exists calories int;
+create index if not exists tracks_start_idx on public.tracks (team_id, start_ms);
 create index if not exists tracks_member_idx on public.tracks (member_id);
 
 -- Vergleichsanfragen zwischen zwei Spielern desselben Teams.
@@ -208,3 +220,26 @@ create trigger compare_requests_status_only before update on public.compare_requ
   for each row execute function public.only_status_changes();
 
 grant select, insert, update, delete on all tables in schema public to authenticated;
+
+-- ---------- Originaldateien (Storage) ----------
+-- Privater Bucket, Pfad <team_id>/<track>.<format>. Nur Trainer des Teams dürfen lesen, hochladen und löschen.
+
+insert into storage.buckets (id, name, public) values ('originals', 'originals', false) on conflict (id) do nothing;
+
+create or replace function public.path_team(path text) returns uuid
+language sql immutable as $$
+  select case when split_part(path, '/', 1) ~ '^[0-9a-f-]{36}$' then split_part(path, '/', 1)::uuid end
+$$;
+
+drop policy if exists "Originale lesen" on storage.objects;
+drop policy if exists "Originale hochladen" on storage.objects;
+drop policy if exists "Originale ersetzen" on storage.objects;
+drop policy if exists "Originale löschen" on storage.objects;
+create policy "Originale lesen" on storage.objects for select to authenticated
+  using (bucket_id = 'originals' and is_trainer_of(path_team(name)));
+create policy "Originale hochladen" on storage.objects for insert to authenticated
+  with check (bucket_id = 'originals' and is_trainer_of(path_team(name)));
+create policy "Originale ersetzen" on storage.objects for update to authenticated
+  using (bucket_id = 'originals' and is_trainer_of(path_team(name)));
+create policy "Originale löschen" on storage.objects for delete to authenticated
+  using (bucket_id = 'originals' and is_trainer_of(path_team(name)));

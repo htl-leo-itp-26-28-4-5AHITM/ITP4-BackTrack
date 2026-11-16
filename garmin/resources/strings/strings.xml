@@ -1,0 +1,11 @@
+<strings>
+    <string id="AppName">BackTrack</string>
+    <string id="Ready">Press START</string>
+    <string id="Recording">Recording</string>
+    <string id="Paused">Paused</string>
+    <string id="Sprints">Sprints</string>
+    <string id="Resume">Resume</string>
+    <string id="Save">Save</string>
+    <string id="Discard">Discard</string>
+    <string id="Saved">Saved</string>
+</strings>

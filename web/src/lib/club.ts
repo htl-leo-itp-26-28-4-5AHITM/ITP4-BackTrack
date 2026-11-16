@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Player, Track } from '../types';
 import type { ImportResult } from './import';
-import { db, pack } from './db';
+import { db, ORIGINALS_BUCKET, originalPath, pack } from './db';
+import { fingerprint, fingerprintOf, parseFingerprint, sameActivity, type Fingerprint } from './import';
 import { check, supabase } from './supabase';
 
 // Teams, Kader und Einheiten (Trainings/Spiele) aus der Datenbank.
@@ -234,9 +235,24 @@ export function useClub() {
       const entries: Einheit['entries'] = [];
       const store: Track[] = [];
 
+      // Schon gespeicherte Aktivitäten (gleicher Start und Ort, auch aus einer anderen Datei) überspringen.
+      const starts = result.tracks.map((t) => t.points[0].time);
+      const existing = starts.length
+        ? await supabase
+            .from('tracks')
+            .select('fingerprint')
+            .eq('team_id', teamId)
+            .gte('start_ms', Math.min(...starts) - 1000)
+            .lte('start_ms', Math.max(...starts) + 1000)
+        : { data: [] };
+      const knownFps = ((existing.data ?? []) as { fingerprint: string | null }[])
+        .map((r) => (r.fingerprint ? parseFingerprint(r.fingerprint) : undefined))
+        .filter((f): f is Fingerprint => f !== undefined);
+      const stored = (t: Track) => knownFps.some((f) => sameActivity(f, fingerprintOf(t)));
+
       for (const track of result.tracks) {
         const trackId = `${teamId}:${track.id}`;
-        if (known.has(trackId) || store.some((t) => t.id === trackId)) continue;
+        if (known.has(trackId) || stored(track) || store.some((t) => t.id === trackId)) continue;
         let member = members.find((m) => same(m.name, track.player.name));
         if (!member) {
           member = { ...track.player, id: uid() };
@@ -253,7 +269,7 @@ export function useClub() {
         id: uid(),
         teamId,
         title: s?.title ?? 'Einheit',
-        kind: s?.kind ?? '',
+        kind: s?.kind ?? store.find((t) => t.source?.sport)?.source?.sport ?? '',
         place: s?.place,
         start: Math.min(...store.map((t) => t.points[0].time)),
         entries,
@@ -274,7 +290,22 @@ export function useClub() {
         // Einzeln hochladen, damit eine Anfrage nicht zu groß wird.
         for (const t of store) {
           const memberId = entries.find((x) => x.trackId === t.id)!.memberId;
-          check(await supabase.from('tracks').insert({ id: t.id, team_id: teamId, einheit_id: einheit.id, member_id: memberId, points: pack(t.points) }));
+          check(
+            await supabase.from('tracks').insert({
+              id: t.id,
+              team_id: teamId,
+              einheit_id: einheit.id,
+              member_id: memberId,
+              points: pack(t.points),
+              start_ms: t.points[0].time,
+              fingerprint: fingerprint(t),
+              source_format: t.source?.format ?? null,
+              source_name: t.source?.fileName ?? null,
+              sport: t.source?.sport ?? null,
+              device: t.source?.device ?? null,
+              calories: t.source?.calories ?? null,
+            }),
+          );
         }
       } catch (err) {
         // Halb gespeicherte Einheit wieder entfernen.
@@ -283,6 +314,15 @@ export function useClub() {
         await reload();
         return undefined;
       }
+
+      // Originaldateien aufheben. Schlägt das fehl (z. B. Bucket fehlt), bleiben die Messdaten trotzdem gespeichert.
+      const failed: string[] = [];
+      for (const t of store) {
+        if (!t.source?.file) continue;
+        const { error } = await supabase.storage.from(ORIGINALS_BUCKET).upload(originalPath(teamId, t), t.source.file, { upsert: true });
+        if (error) failed.push(t.source.fileName);
+      }
+      if (failed.length) setError(`Messdaten gespeichert, Originaldateien aber nicht: ${failed.join(', ')}`);
 
       db.forget(store.map((t) => t.id));
       const next = {

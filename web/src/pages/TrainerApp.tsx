@@ -3,7 +3,7 @@ import type { Track } from '../types';
 import { computeMetrics } from '../lib/metrics';
 import { fmt } from '../lib/format';
 import { hasRole, type User } from '../lib/auth';
-import { importFiles } from '../lib/import';
+import { ACCEPTED_FILES, importFiles } from '../lib/import';
 import { useClub, withMember } from '../lib/club';
 import { db } from '../lib/db';
 import { go, useRoute } from '../lib/route';
@@ -48,7 +48,18 @@ export default function TrainerApp({ user, onLogout, onSwitchRole, onCreatePlaye
   const teams = club?.teams.filter((t) => t.trainer === user.id) ?? [];
   const team = teams.find((t) => t.id === teamId) ?? teams[0];
   const einheiten = (club?.einheiten.filter((e) => e.teamId === team?.id) ?? []).sort((a, b) => b.start - a.start);
-  const einheit = einheiten.find((e) => e.id === einheitId) ?? einheiten[0];
+  // Filter nach Art (Training, Spiel, Sportart der Uhr) und Zeitraum.
+  const [kindFilter, setKindFilter] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const kinds = [...new Set(einheiten.map((e) => e.kind).filter(Boolean))].sort();
+  const visible = einheiten.filter(
+    (e) =>
+      (!kindFilter || e.kind === kindFilter) &&
+      (!fromDate || e.start >= Date.parse(`${fromDate}T00:00:00`)) &&
+      (!toDate || e.start <= Date.parse(`${toDate}T23:59:59`)),
+  );
+  const einheit = visible.find((e) => e.id === einheitId) ?? visible[0] ?? einheiten.find((e) => e.id === einheitId) ?? einheiten[0];
 
   useEffect(() => {
     try {
@@ -191,9 +202,25 @@ export default function TrainerApp({ user, onLogout, onSwitchRole, onCreatePlaye
         page !== 'kader' &&
         !empty && (
           <div className="top-actions">
+            {kinds.length > 1 && (
+              <select value={kindFilter} onChange={(e) => setKindFilter(e.target.value)} aria-label="Nach Art filtern">
+                <option value="">Alle Arten</option>
+                {kinds.map((k) => (
+                  <option key={k} value={k}>
+                    {k}
+                  </option>
+                ))}
+              </select>
+            )}
             {einheiten.length > 1 && (
+              <>
+                <input type="date" className="filter-date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} aria-label="Von Datum" title="Von" />
+                <input type="date" className="filter-date" value={toDate} onChange={(e) => setToDate(e.target.value)} aria-label="Bis Datum" title="Bis" />
+              </>
+            )}
+            {visible.length > 1 && (
               <select value={einheit.id} onChange={(e) => setEinheitId(e.target.value)} aria-label="Einheit wählen">
-                {einheiten.map((e) => (
+                {visible.map((e) => (
                   <option key={e.id} value={e.id}>
                     {fmt.short(e.start)} · {e.title}
                   </option>
@@ -205,7 +232,7 @@ export default function TrainerApp({ user, onLogout, onSwitchRole, onCreatePlaye
               Daten hinzufügen
               <input
                 type="file"
-                accept=".gpx,.zip"
+                accept={ACCEPTED_FILES}
                 multiple
                 hidden
                 onChange={(e) => {
@@ -272,6 +299,18 @@ export default function TrainerApp({ user, onLogout, onSwitchRole, onCreatePlaye
           choices={tracks.map((t) => ({ id: t.id, label: `${t.player.number ? `${t.player.number} · ` : ''}${t.player.name}` }))}
           value={player.id}
           onSelect={(id) => go(`spieler-${id}`)}
+          onOriginal={() =>
+            db
+              .getOriginal(team.id, player)
+              .then((blob) => {
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = player.source?.fileName || `${player.player.name}.${player.source?.format ?? 'gpx'}`;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+              })
+              .catch((err) => setErrors([`Originaldatei nicht verfügbar: ${(err as Error).message}`]))
+          }
         />
       )}
       {tracks.length > 0 && page === 'compare' && aId && bId && (

@@ -5,6 +5,7 @@ import ZoneBars from '../components/ZoneBars';
 import { SpeedHrChart } from '../components/Charts';
 import { fmt } from '../lib/format';
 import { rank } from '../lib/metrics';
+import { downloadTrack, type ExportFormat } from '../lib/export';
 
 interface Props {
   track: Track;
@@ -13,9 +14,27 @@ interface Props {
   choices: { id: string; label: string }[]; // Auswahl oben rechts: Spieler (Trainer) oder Einheiten (Spieler)
   value: string;
   onSelect: (id: string) => void;
+  onOriginal?: () => void; // Originaldatei laden (nur Trainer)
 }
 
-export default function PlayerPage({ track, metrics: m, all, choices, value, onSelect }: Props) {
+const EXPORTS: { format: ExportFormat; label: string; hint: string }[] = [
+  { format: 'gpx', label: 'GPX', hint: 'GPS-Strecke mit Zeit, Höhe und Puls' },
+  { format: 'tcx', label: 'TCX', hint: 'GPS, Puls, Kadenz und Tempo' },
+  { format: 'fit', label: 'FIT', hint: 'alle Sensordaten, z. B. für Garmin Connect' },
+  { format: 'json', label: 'JSON', hint: 'internes BackTrack-Format' },
+];
+
+const SPORTS: Record<string, string> = {
+  soccer: 'Fußball',
+  running: 'Laufen',
+  training: 'Training',
+  generic: 'Allgemein',
+  walking: 'Gehen',
+  cycling: 'Radfahren',
+};
+
+export default function PlayerPage({ track, metrics: m, all, choices, value, onSelect, onOriginal }: Props) {
+  const src = track.source;
   const p = track.player;
   // Ab zwei Spielern: "Platz 2 von 4" unter den Kennzahlen
   const place = (get: (x: Metrics) => number | undefined) => {
@@ -83,6 +102,43 @@ export default function PlayerPage({ track, metrics: m, all, choices, value, onS
         </section>
       </div>
 
+      <section className="panel">
+        <header className="panel-head">
+          <h2>Sprints</h2>
+          <p className="muted">{m.sprintEvents.length ? `${m.sprintEvents.length} Sprints, nach Spielminute` : ''}</p>
+        </header>
+        {m.sprintEvents.length ? (
+          <div className="table-wrap">
+            <table className="table table-compact">
+              <thead>
+                <tr>
+                  <th>Minute</th>
+                  <th className="num">Dauer (s)</th>
+                  <th className="num">Strecke (m)</th>
+                  <th className="num">Top (km/h)</th>
+                  <th className="num">Antritt (m/s²)</th>
+                  <th className="num">Ø Puls</th>
+                </tr>
+              </thead>
+              <tbody>
+                {m.sprintEvents.map((e) => (
+                  <tr key={e.start}>
+                    <td>{fmt.int(Math.floor(e.offsetMin) + 1)}.</td>
+                    <td className="num">{fmt.int(e.durationS)}</td>
+                    <td className="num">{fmt.int(e.distanceM)}</td>
+                    <td className="num">{fmt.kmh(e.maxKmh)}</td>
+                    <td className="num">{fmt.kmh(e.peakAccel)}</td>
+                    <td className="num">{fmt.bpm(e.avgHr)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="muted">Keine Sprints erkannt.</p>
+        )}
+      </section>
+
       <div className="grid-2">
         <section className="panel">
           <header className="panel-head">
@@ -101,6 +157,36 @@ export default function PlayerPage({ track, metrics: m, all, choices, value, onS
           />
         </section>
       </div>
+
+      <section className="panel">
+        <header className="panel-head">
+          <h2>Daten &amp; Export</h2>
+          <p className="muted">
+            {[
+              src && `${src.format.toUpperCase()}${src.fileName ? ` · ${src.fileName}` : ''}`,
+              src?.device,
+              src?.sport && (SPORTS[src.sport] ?? src.sport),
+              src?.calories !== undefined && `${fmt.int(src.calories)} kcal`,
+              m.elevationGainM !== undefined && `${fmt.int(m.elevationGainM)} Hm`,
+              `${fmt.int(track.points.length)} Messpunkte`,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        </header>
+        <div className="export-row">
+          {EXPORTS.map((x) => (
+            <button key={x.format} className="btn" title={x.hint} onClick={() => downloadTrack(track, x.format)}>
+              {x.label}
+            </button>
+          ))}
+          {onOriginal && src && (
+            <button className="btn" title="Die ursprünglich hochgeladene Datei" onClick={onOriginal}>
+              Originaldatei
+            </button>
+          )}
+        </div>
+      </section>
     </div>
   );
 }

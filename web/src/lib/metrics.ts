@@ -1,4 +1,4 @@
-import type { Metrics, Summary, TrackPoint, Track } from '../types';
+import type { Metrics, SprintEvent, Summary, TrackPoint, Track } from '../types';
 import { haversine } from './geo';
 
 const MAX_PLAUSIBLE_KMH = 36; // schneller läuft niemand, das sind GPS-Ausreißer
@@ -9,6 +9,8 @@ const MIN_SPRINT_KMH = 18; // damit bei sehr langsamen Einheiten nicht jedes Tra
 const ACCEL_MS2 = 2; // Beschleunigung/Abbremsung ab ±2 m/s²
 const BREAK_S = 120; // längere Pause = Halbzeitpause
 const MAX_STEP_S = 5; // größere Lücken zählen nicht als Bewegung
+const RUN_UP_S = 3; // Antritt: so viele Sekunden vor dem Sprint zählen für die Beschleunigung
+const ELEVATION_NOISE_M = 2; // kleinere Höhenschwankungen sind Messrauschen
 
 export const SPEED_ZONES = [
   { label: 'Gehen', from: 0, to: 7 },
@@ -27,7 +29,7 @@ export const HR_ZONES = [
   { label: 'Z5 Maximal', from: 0.9, to: Infinity },
 ];
 
-interface Sample {
+export interface Sample {
   time: number;
   dt: number; // s
   d: number; // m
@@ -64,6 +66,8 @@ export function computeMetrics(track: Track): Metrics {
 
   return {
     ...summarize(all, sprintKmh),
+    sprintEvents: halves.flatMap((h) => sprintEvents(h, sprintKmh, track.points[0].time)),
+    elevationGainM: elevationGain(track.points),
     halves: halves.length > 1 ? halves.map((h) => summarize(h, sprintKmh)) : [],
     speedZones,
     hrZones,
@@ -139,6 +143,56 @@ function summarize(samples: Sample[], sprintKmh: number): Summary {
     accelerations,
     decelerations,
   };
+}
+
+// Sprints mit Dauer, Strecke, Spitzentempo und stärkster Beschleunigung im Antritt.
+export function sprintEvents(samples: Sample[], sprintKmh: number, start: number): SprintEvent[] {
+  const events: SprintEvent[] = [];
+  let i = 0;
+  while (i < samples.length) {
+    if (samples[i].kmh < sprintKmh) {
+      i++;
+      continue;
+    }
+    const from = i;
+    while (i < samples.length && samples[i].kmh >= sprintKmh) i++;
+    const run = samples.slice(from, i);
+    // Antritt: die letzten Sekunden vor dem Überschreiten der Schwelle mitnehmen.
+    let runUp = from;
+    let t = 0;
+    while (runUp > 0 && t < RUN_UP_S) t += samples[--runUp].dt;
+    let peakAccel = 0;
+    for (let k = Math.max(1, runUp); k < i; k++) {
+      peakAccel = Math.max(peakAccel, (samples[k].kmh - samples[k - 1].kmh) / 3.6 / samples[k].dt);
+    }
+    const hrs = run.map((s) => s.hr).filter((hr): hr is number => hr !== undefined);
+    const begin = run[0].time - run[0].dt * 1000;
+    events.push({
+      start: begin,
+      offsetMin: (begin - start) / 60_000,
+      durationS: sum(run.map((s) => s.dt)),
+      distanceM: sum(run.map((s) => s.d)),
+      maxKmh: Math.max(...run.map((s) => s.kmh)),
+      peakAccel,
+      avgHr: hrs.length ? sum(hrs) / hrs.length : undefined,
+    });
+  }
+  return events;
+}
+
+// Summe aller Anstiege. Kleine Schwankungen unter ELEVATION_NOISE_M werden ignoriert.
+export function elevationGain(points: TrackPoint[]): number | undefined {
+  const eles = points.map((p) => p.ele).filter((e): e is number => e !== undefined);
+  if (eles.length < 2) return undefined;
+  let gain = 0;
+  let ref = eles[0];
+  for (const e of eles) {
+    if (e - ref >= ELEVATION_NOISE_M) {
+      gain += e - ref;
+      ref = e;
+    } else if (e < ref) ref = e;
+  }
+  return gain;
 }
 
 // Durchschnitt pro Spielminute. Minuten ohne Daten (Halbzeitpause) bleiben leer.

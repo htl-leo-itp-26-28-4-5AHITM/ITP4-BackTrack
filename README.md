@@ -19,10 +19,20 @@ npm install
 npm run dev       # dann http://localhost:5173 im Browser öffnen
 npm run build     # Produktions-Build nach web/dist
 npm run samples   # Beispiel-GPX-Dateien in web/public/samples neu erzeugen
+npm test          # Unit-Tests (Vitest): Heatmap-Normalisierung, FIT/TCX/GPX, Sprints
 ```
 
 Wichtig: `index.html` nicht direkt per Doppelklick öffnen, dann bleibt die Seite weiß. Der Browser
 lädt die Skripte nur über einen Server (`npm run dev` oder `npm run preview` nach dem Build).
 
-Eigene GPX-Dateien lassen sich über „GPX-Datei laden“ öffnen. Damit die Heatmap passt, muss das
+Eigene Dateien lassen sich über „Daten hinzufügen“ laden: FIT, TCX, GPX, JSON oder ein ZIP (auch der
+Apple-Health-Export). Jeder Track lässt sich auf der Spielerseite als GPX, TCX, FIT oder JSON exportieren.
+Details zu Wearables und zur Garmin-App: [Dokumentation/Wearables.md](Dokumentation/Wearables.md), [garmin/](garmin/README.md). Damit die Heatmap passt, muss das
 Spielfeld in `web/src/lib/geo.ts` (`DEFAULT_PITCH`) zum Platz passen, auf dem aufgezeichnet wurde.
+
+## Tests
+
+`web/src/lib/normalization.ts` prüft, ob eine Heatmap als Wahrscheinlichkeitsverteilung gültig ist: Die
+Summe über alle Zellen muss in jedem Zeitschritt 1 ergeben (Toleranz `epsilon`, Standard 1e-6, bei Dichten
+mit Zellfläche). Gemeldet werden die fehlgeschlagenen Zeitschritte mit Summe und Abweichung. NaN,
+Unendlich und negative Werte gelten als Fehler. `occupancy.ts` erzeugt diese Heatmaps pro Zeitfenster aus den Tracks.

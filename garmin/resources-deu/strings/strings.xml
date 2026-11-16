@@ -1,0 +1,11 @@
+<strings>
+    <string id="AppName">BackTrack</string>
+    <string id="Ready">START drücken</string>
+    <string id="Recording">Aufzeichnung</string>
+    <string id="Paused">Pausiert</string>
+    <string id="Sprints">Sprints</string>
+    <string id="Resume">Fortsetzen</string>
+    <string id="Save">Speichern</string>
+    <string id="Discard">Verwerfen</string>
+    <string id="Saved">Gespeichert</string>
+</strings>

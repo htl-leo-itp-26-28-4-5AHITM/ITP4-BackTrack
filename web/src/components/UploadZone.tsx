@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { UploadIcon, ZipIcon } from './Icons';
+import { ACCEPTED_FILES } from '../lib/import';
 
-// Große Ablagefläche für den leeren Start: ein ZIP mit allen Dateien oder einzelne GPX-Dateien.
+// Große Ablagefläche für den leeren Start: ein ZIP mit allen Dateien oder einzelne Dateien der Uhren.
 export default function UploadZone({ onFiles, busy }: { onFiles: (files: File[]) => void; busy: boolean }) {
   const [over, setOver] = useState(false);
 
@@ -21,7 +22,7 @@ export default function UploadZone({ onFiles, busy }: { onFiles: (files: File[])
     >
       <input
         type="file"
-        accept=".gpx,.zip"
+        accept={ACCEPTED_FILES}
         multiple
         hidden
         onChange={(e) => {
@@ -32,8 +33,8 @@ export default function UploadZone({ onFiles, busy }: { onFiles: (files: File[])
       <span className="dropzone-icon">
         <ZipIcon />
       </span>
-      <strong>{busy ? 'Dateien werden gelesen …' : 'ZIP oder GPX-Dateien hierher ziehen'}</strong>
-      <span className="muted">Ein ZIP mit allen Spielern einer Einheit, oder einzelne .gpx-Dateien.</span>
+      <strong>{busy ? 'Dateien werden gelesen …' : 'ZIP, FIT, GPX oder TCX hierher ziehen'}</strong>
+      <span className="muted">Ein ZIP mit allen Spielern einer Einheit, einzelne Dateien von Garmin &amp; Co. oder der Apple-Health-Export.</span>
       <span className="btn btn-inline">
         <UploadIcon />
         Dateien auswählen
