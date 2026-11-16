@@ -19,7 +19,8 @@ npm install
 npm run dev       # dann http://localhost:5173 im Browser öffnen
 npm run build     # Produktions-Build nach web/dist
 npm run samples   # Beispiel-GPX-Dateien in web/public/samples neu erzeugen
-npm test          # Unit-Tests (Vitest): Heatmap-Normalisierung, FIT/TCX/GPX, Sprints
+npm run samples:spiel  # Testspiel Union Pucking neu erzeugen (public/samples/spiel-pucking-2026-12-12.zip)
+npm test          # Unit-Tests (Vitest): Heatmap-Normalisierung, FIT/TCX/GPX, Sprints, Platzerkennung
 ```
 
 Wichtig: `index.html` nicht direkt per Doppelklick öffnen, dann bleibt die Seite weiß. Der Browser
@@ -36,3 +37,20 @@ Spielfeld in `web/src/lib/geo.ts` (`DEFAULT_PITCH`) zum Platz passen, auf dem au
 Summe über alle Zellen muss in jedem Zeitschritt 1 ergeben (Toleranz `epsilon`, Standard 1e-6, bei Dichten
 mit Zellfläche). Gemeldet werden die fehlgeschlagenen Zeitschritte mit Summe und Abweichung. NaN,
 Unendlich und negative Werte gelten als Fehler. `occupancy.ts` erzeugt diese Heatmaps pro Zeitfenster aus den Tracks.
+
+## Testspiel Union Pucking
+
+`web/public/samples/spiel-pucking-2026-12-12.zip`: ein erfundenes Spiel am Sportplatz der Union Pucking
+(Parkstraße 15, 4055 Pucking) am 12.12.2026, Anpfiff 10:10. 11 Spieler im 4-4-2, 2 × 45 min mit 15 min Pause,
+gemischt aus FIT, TCX und GPX (einer ohne Puls). Die Platzlage stammt aus OpenStreetMap (ca. 99,5 × 69,2 m).
+
+Hochladen über „Daten hinzufügen“ oder auf der Spiele-Seite in ein Spiel. Für die Platzvermessung des Spiels:
+
+| Punkt | GPS |
+|---|---|
+| Ecke 1 (Tor A, Nordwest) | 48.1960182, 14.1980051 |
+| Ecke 2 (Tor A, Nordost) | 48.1960514, 14.1989368 |
+| Ecke 3 (Tor B, Südost) | 48.1951576, 14.1990084 |
+| Ecke 4 (Tor B, Südwest) | 48.1951244, 14.1980768 |
+
+Die Heatmap nimmt die Vermessung des Spiels. Ohne Vermessung schätzt sie den Platz aus den GPS-Daten.

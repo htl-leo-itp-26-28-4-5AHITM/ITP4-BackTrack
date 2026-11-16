@@ -248,8 +248,22 @@ describe('Import & Synchronisation', () => {
   });
 
   it('matches positions across a rounding boundary', () => {
-    const f = { start: START, lat: 48.2682349999, lon: 14.25 };
-    expect(sameActivity(f, { ...f, lat: 48.2682350001, start: START + 400 })).toBe(true);
+    const probe = (lat: number): [number, number] => [lat, 14.25];
+    const f = { start: START, end: START + 60_000, probes: [0, 1, 2, 3, 4].map((i) => probe(48.2682349999 + i * 1e-4)) };
+    const g = { start: START + 400, end: START + 60_300, probes: [0, 1, 2, 3, 4].map((i) => probe(48.2682350001 + i * 1e-4)) };
+    expect(sameActivity(f, g)).toBe(true);
+  });
+
+  it('keeps two players apart that start at the same spot at kick-off', () => {
+    const a = sampleTrack();
+    const b = { ...a, points: a.points.map((p, i) => ({ ...p, lon: p.lon + (i < 3 ? 0 : 0.0003) })) }; // ab Sekunde 3 ~22 m daneben
+    expect(dedupe([a, b]).tracks).toHaveLength(2);
+  });
+
+  it('serializes fingerprints for the database', () => {
+    const t = sampleTrack();
+    expect(sameActivity(parseFingerprint(fingerprint(t))!, fingerprintOf(t))).toBe(true);
+    expect(parseFingerprint('123:1:2')).toBeUndefined();
   });
 
   it('imports mixed files, keeps the original file and reports unsupported ones', async () => {

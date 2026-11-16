@@ -12,6 +12,8 @@ import PlayerPage from './PlayerPage';
 import ComparePage from './ComparePage';
 import TeamPage from './TeamPage';
 import SpielePage from './SpielePage';
+import { PitchContext } from '../components/PitchHeatmap';
+import { useEinheitPitch } from '../lib/pitchFit';
 
 interface Props {
   user: User;
@@ -83,6 +85,8 @@ export default function PlayerApp({ user, onLogout, roleSwitch }: Props) {
   }, [current]);
 
   const metrics = useMemo(() => track && computeMetrics(track), [track]);
+  const myTracks = useMemo(() => (track ? [track] : []), [track]);
+  const pitch = useEinheitPitch(current?.einheit.id, myTracks);
 
   // Angenommene Vergleiche: wer mit mir vergleicht.
   const partners = useMemo(() => {
@@ -134,14 +138,16 @@ export default function PlayerApp({ user, onLogout, roleSwitch }: Props) {
       )}
 
       {page === 'me' && current && track && metrics && (
-        <PlayerPage
-          track={track}
-          metrics={metrics}
-          all={[]}
-          choices={mine.map((m) => ({ id: m.trackId, label: entryLabel(m.einheit) }))}
-          value={current.trackId}
-          onSelect={setSelected}
-        />
+        <PitchContext.Provider value={pitch}>
+          <PlayerPage
+            track={track}
+            metrics={metrics}
+            all={[]}
+            choices={mine.map((m) => ({ id: m.trackId, label: entryLabel(m.einheit) }))}
+            value={current.trackId}
+            onSelect={setSelected}
+          />
+        </PitchContext.Provider>
       )}
 
       {page === 'spiele' && (

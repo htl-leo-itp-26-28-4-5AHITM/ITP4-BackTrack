@@ -10,6 +10,8 @@ import { go, useRoute } from '../lib/route';
 import { CompareIcon, PitchIcon, PlayerIcon, TeamIcon, TrackingIcon, UploadIcon } from '../components/Icons';
 import Shell from '../components/Shell';
 import UploadZone from '../components/UploadZone';
+import { PitchContext } from '../components/PitchHeatmap';
+import { useEinheitPitch } from '../lib/pitchFit';
 import Overview from './Overview';
 import PlayerPage from './PlayerPage';
 import ComparePage from './ComparePage';
@@ -88,6 +90,7 @@ export default function TrainerApp({ user, onLogout, onSwitchRole, onCreatePlaye
   }, [einheit, team]);
 
   const metrics = useMemo(() => new Map(tracks.map((t) => [t.id, computeMetrics(t)])), [tracks]);
+  const pitch = useEinheitPitch(einheit?.id, tracks);
 
   async function addFiles(files: File[]) {
     if (!files.length || !team) return;
@@ -316,38 +319,40 @@ export default function TrainerApp({ user, onLogout, onSwitchRole, onCreatePlaye
         />
       )}
 
-      {tracks.length > 0 && page === 'overview' && <Overview tracks={tracks} metrics={metrics} onOpen={(id) => go(`spieler-${id}`)} />}
-      {tracks.length > 0 && page === 'player' && player && (
-        <PlayerPage
-          track={player}
-          metrics={metrics.get(player.id)!}
-          all={[...metrics.values()]}
-          choices={tracks.map((t) => ({ id: t.id, label: `${t.player.number ? `${t.player.number} · ` : ''}${t.player.name}` }))}
-          value={player.id}
-          onSelect={(id) => go(`spieler-${id}`)}
-          onOriginal={() =>
-            db
-              .getOriginal(team.id, player)
-              .then((blob) => {
-                const a = document.createElement('a');
-                a.href = URL.createObjectURL(blob);
-                a.download = player.source?.fileName || `${player.player.name}.${player.source?.format ?? 'gpx'}`;
-                a.click();
-                setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-              })
-              .catch((err) => setErrors([`Originaldatei nicht verfügbar: ${(err as Error).message}`]))
-          }
-        />
-      )}
-      {tracks.length > 0 && page === 'compare' && aId && bId && (
-        <ComparePage
-          a={tracks.find((t) => t.id === aId) ?? tracks[0]}
-          b={tracks.find((t) => t.id === bId) ?? tracks[0]}
-          metrics={metrics}
-          optionsA={tracks.map((t) => ({ id: t.id, label: t.player.name }))}
-          onChange={(a, b) => setCompare([a, b])}
-        />
-      )}
+      <PitchContext.Provider value={pitch}>
+        {tracks.length > 0 && page === 'overview' && <Overview tracks={tracks} metrics={metrics} onOpen={(id) => go(`spieler-${id}`)} />}
+        {tracks.length > 0 && page === 'player' && player && (
+          <PlayerPage
+            track={player}
+            metrics={metrics.get(player.id)!}
+            all={[...metrics.values()]}
+            choices={tracks.map((t) => ({ id: t.id, label: `${t.player.number ? `${t.player.number} · ` : ''}${t.player.name}` }))}
+            value={player.id}
+            onSelect={(id) => go(`spieler-${id}`)}
+            onOriginal={() =>
+              db
+                .getOriginal(team.id, player)
+                .then((blob) => {
+                  const a = document.createElement('a');
+                  a.href = URL.createObjectURL(blob);
+                  a.download = player.source?.fileName || `${player.player.name}.${player.source?.format ?? 'gpx'}`;
+                  a.click();
+                  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+                })
+                .catch((err) => setErrors([`Originaldatei nicht verfügbar: ${(err as Error).message}`]))
+            }
+          />
+        )}
+        {tracks.length > 0 && page === 'compare' && aId && bId && (
+          <ComparePage
+            a={tracks.find((t) => t.id === aId) ?? tracks[0]}
+            b={tracks.find((t) => t.id === bId) ?? tracks[0]}
+            metrics={metrics}
+            optionsA={tracks.map((t) => ({ id: t.id, label: t.player.name }))}
+            onChange={(a, b) => setCompare([a, b])}
+          />
+        )}
+      </PitchContext.Provider>
     </Shell>
   );
 }

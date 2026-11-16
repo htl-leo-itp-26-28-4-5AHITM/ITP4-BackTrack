@@ -66,7 +66,7 @@ create index if not exists tracks_einheit_idx on public.tracks (einheit_id);
 -- points enthält seit dem Wearable-Import optional weitere Werte:
 --   [zeit_ms, lat, lon, puls, höhe_m, kadenz, temperatur_c, tempo_ms, strecke_m, leistung_w] (null = nicht gemessen)
 alter table public.tracks add column if not exists start_ms bigint;
-alter table public.tracks add column if not exists fingerprint text; -- "start_ms:lat:lon" des ersten Punkts, Vergleich mit Toleranz in import.ts
+alter table public.tracks add column if not exists fingerprint text; -- "start:ende:5 Positionen" über die Aufzeichnung, Vergleich mit Toleranz in import.ts
 alter table public.tracks add column if not exists source_format text check (source_format in ('gpx', 'tcx', 'fit', 'json'));
 alter table public.tracks add column if not exists source_name text;
 alter table public.tracks add column if not exists sport text;

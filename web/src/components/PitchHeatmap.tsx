@@ -1,18 +1,24 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef } from 'react';
 import type { Track } from '../types';
-import { PITCH_LENGTH_M, PITCH_WIDTH_M, toPitch } from '../lib/geo';
+import { PITCH_LENGTH_M, PITCH_WIDTH_M, toPitch, type Pitch } from '../lib/geo';
 import { drawHeatmap } from '../lib/heatmap';
+import { pitchForTracks } from '../lib/pitchFit';
+
+// Platz der aktuellen Einheit (Vermessung des Spiels oder aus den Daten geschätzt), siehe useEinheitPitch.
+export const PitchContext = createContext<Pitch | undefined>(undefined);
 
 // Aufenthaltsorte auf einem 105 × 68 m Spielfeld, für einen oder mehrere Spieler.
 export default function PitchHeatmap({ tracks }: { tracks: Track[] }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const given = useContext(PitchContext);
+  const pitch = useMemo(() => given ?? pitchForTracks(tracks), [given, tracks]);
 
   // Punkte in 1-m-Felder zusammenfassen, damit nicht jeder Messpunkt einzeln gezeichnet wird.
   const bins = useMemo(() => {
     const counts = new Map<string, number>();
     for (const track of tracks) {
       for (const p of track.points) {
-        const { x, y } = toPitch(p.lat, p.lon);
+        const { x, y } = toPitch(p.lat, p.lon, pitch);
         if (x < 0 || x > PITCH_LENGTH_M || y < 0 || y > PITCH_WIDTH_M) continue;
         const key = `${Math.floor(x)},${Math.floor(y)}`;
         counts.set(key, (counts.get(key) ?? 0) + 1);
@@ -22,7 +28,7 @@ export default function PitchHeatmap({ tracks }: { tracks: Track[] }) {
       const [x, y] = key.split(',').map(Number);
       return { x: x + 0.5, y: y + 0.5, value };
     });
-  }, [tracks]);
+  }, [tracks, pitch]);
 
   useEffect(() => {
     const canvas = canvasRef.current!;

@@ -40,36 +40,50 @@ const formatOf = (name: string) => name.split('.').pop()!.toLowerCase() as Sourc
 // Je mehr Sensordaten ein Format enthält, desto lieber wird es bei Duplikaten behalten.
 const RICHNESS: Record<SourceFormat, number> = { fit: 4, tcx: 3, json: 2, gpx: 1 };
 
-// Gleiche Aktivität = Start höchstens 1 s und erste Position höchstens 5 m auseinander.
+// Gleiche Aktivität = gleicher Start und gleiches Ende (je höchstens 1 s Unterschied) und an fünf
+// Zeitpunkten über die Aufzeichnung (0 %, 25 %, 50 %, 75 %, 100 %) höchstens 5 m auseinander.
+// Nur der erste Punkt reicht nicht: Beim Anpfiff starten alle Spieler gleichzeitig, oft nah beieinander.
 // Mit Toleranz statt Rundung, weil z. B. FIT Positionen in Semicircles speichert und Rundungsgrenzen sonst stören.
-const SAME_START_MS = 1000;
+const SAME_TIME_MS = 1000;
 const SAME_PLACE_M = 5;
+const PROBES = [0, 0.25, 0.5, 0.75, 1];
 
 export interface Fingerprint {
   start: number;
-  lat: number;
-  lon: number;
+  end: number;
+  probes: [number, number][]; // [lat, lon] an den PROBES-Zeitpunkten
 }
 
-export const fingerprintOf = (track: Track): Fingerprint => ({
-  start: track.points[0].time,
-  lat: track.points[0].lat,
-  lon: track.points[0].lon,
-});
+export function fingerprintOf(track: Track): Fingerprint {
+  const pts = track.points;
+  const start = pts[0].time;
+  const end = pts[pts.length - 1].time;
+  let i = 0;
+  const probes = PROBES.map((f) => {
+    const t = start + f * (end - start);
+    while (i + 1 < pts.length && pts[i + 1].time <= t) i++;
+    return [pts[i].lat, pts[i].lon] as [number, number];
+  });
+  return { start, end, probes };
+}
 
-// Als Text für die Datenbank: "startMs:lat:lon"
+// Als Text für die Datenbank: "start:end:lat,lon;lat,lon;..."
 export const fingerprint = (track: Track) => {
   const f = fingerprintOf(track);
-  return `${f.start}:${f.lat.toFixed(7)}:${f.lon.toFixed(7)}`;
+  return `${f.start}:${f.end}:${f.probes.map(([la, lo]) => `${la.toFixed(7)},${lo.toFixed(7)}`).join(';')}`;
 };
 
 export function parseFingerprint(text: string): Fingerprint | undefined {
-  const [start, lat, lon] = text.split(':').map(Number);
-  return [start, lat, lon].every(Number.isFinite) ? { start, lat, lon } : undefined;
+  const [start, end, rest] = text.split(':');
+  const probes = (rest ?? '').split(';').map((p) => p.split(',').map(Number) as [number, number]);
+  const ok = Number.isFinite(+start) && Number.isFinite(+end) && probes.length === PROBES.length && probes.every((p) => p.length === 2 && p.every(Number.isFinite));
+  return ok ? { start: +start, end: +end, probes } : undefined;
 }
 
 export const sameActivity = (a: Fingerprint, b: Fingerprint) =>
-  Math.abs(a.start - b.start) <= SAME_START_MS && haversine(a.lat, a.lon, b.lat, b.lon) <= SAME_PLACE_M;
+  Math.abs(a.start - b.start) <= SAME_TIME_MS &&
+  Math.abs(a.end - b.end) <= SAME_TIME_MS &&
+  a.probes.every((p, i) => haversine(p[0], p[1], b.probes[i][0], b.probes[i][1]) <= SAME_PLACE_M);
 
 /** Entfernt doppelte Aktivitäten (z. B. dieselbe Einheit als GPX und als FIT) und behält die reichhaltigste Datei. */
 export function dedupe(tracks: Track[]): { tracks: Track[]; duplicates: string[] } {
