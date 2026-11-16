@@ -26,6 +26,17 @@ export const unpack = (rows: Packed[]): TrackPoint[] =>
     return p;
   });
 
+// Spalten zu Herkunft und Duplikat-Kennung, die mit jedem Track gespeichert werden.
+export const trackMeta = (t: Track, fingerprint: string) => ({
+  start_ms: t.points[0].time,
+  fingerprint,
+  source_format: t.source?.format ?? null,
+  source_name: t.source?.fileName ?? null,
+  sport: t.source?.sport ?? null,
+  device: t.source?.device ?? null,
+  calories: t.source?.calories ?? null,
+});
+
 // Originaldateien (FIT, GPX, ...) im privaten Storage-Bucket "originals" unter <team>/<track>.<format>.
 export const ORIGINALS_BUCKET = 'originals';
 export const originalPath = (teamId: string, track: Track) =>
