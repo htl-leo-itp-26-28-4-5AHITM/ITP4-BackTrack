@@ -8,4 +8,7 @@
     <string id="Save">Speichern</string>
     <string id="Discard">Verwerfen</string>
     <string id="Saved">Gespeichert</string>
+    <string id="GpsWait">Warte auf GPS</string>
+    <string id="GpsReady">GPS bereit</string>
+    <string id="NoGpsConfirm">Noch kein GPS. Trotzdem starten?</string>
 </strings>

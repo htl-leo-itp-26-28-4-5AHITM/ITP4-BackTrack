@@ -8,4 +8,7 @@
     <string id="Save">Save</string>
     <string id="Discard">Discard</string>
     <string id="Saved">Saved</string>
+    <string id="GpsWait">Waiting for GPS</string>
+    <string id="GpsReady">GPS ready</string>
+    <string id="NoGpsConfirm">No GPS yet. Start anyway?</string>
 </strings>

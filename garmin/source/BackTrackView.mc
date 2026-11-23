@@ -1,7 +1,6 @@
 import Toybox.Activity;
 import Toybox.Graphics;
 import Toybox.Lang;
-import Toybox.Position;
 import Toybox.WatchUi;
 
 // Anzeige: Status, Zeit, Strecke, Puls, Tempo und Sprints.
@@ -31,14 +30,20 @@ class BackTrackView extends WatchUi.View {
             color = Graphics.COLOR_YELLOW;
         }
         dc.setColor(color, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 0.12, Graphics.FONT_XTINY, status + gpsLabel(), Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(w / 2, h * 0.08, Graphics.FONT_XTINY, status, Graphics.TEXT_JUSTIFY_CENTER);
+
+        // GPS-Status deutlich anzeigen: erst starten, wenn grün.
+        var gps = _tracker.hasGps();
+        dc.setColor(gps ? Graphics.COLOR_GREEN : Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w / 2, h * 0.15, Graphics.FONT_XTINY,
+            WatchUi.loadResource(gps ? Rez.Strings.GpsReady : Rez.Strings.GpsWait) as String, Graphics.TEXT_JUSTIFY_CENTER);
 
         // Zeit groß in der Mitte.
         var timerMs = (info != null && info.timerTime != null) ? info.timerTime as Number : 0;
         var secs = timerMs / 1000;
         var time = Lang.format("$1$:$2$", [(secs / 60).format("%02d"), (secs % 60).format("%02d")]);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 0.24, Graphics.FONT_NUMBER_MEDIUM, time, Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(w / 2, h * 0.26, Graphics.FONT_NUMBER_MEDIUM, time, Graphics.TEXT_JUSTIFY_CENTER);
 
         var km = (info != null && info.elapsedDistance != null) ? (info.elapsedDistance as Float) / 1000 : 0.0f;
         var hr = (info != null && info.currentHeartRate != null) ? (info.currentHeartRate as Number).toString() : "--";
@@ -52,11 +57,4 @@ class BackTrackView extends WatchUi.View {
             Graphics.TEXT_JUSTIFY_CENTER);
     }
 
-    private function gpsLabel() as String {
-        var pos = Position.getInfo();
-        if (pos.accuracy >= Position.QUALITY_GOOD) {
-            return " · GPS";
-        }
-        return " · GPS …";
-    }
 }

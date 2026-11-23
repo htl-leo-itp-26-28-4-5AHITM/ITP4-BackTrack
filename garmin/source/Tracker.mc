@@ -3,6 +3,7 @@ import Toybox.ActivityRecording;
 import Toybox.Attention;
 import Toybox.FitContributor;
 import Toybox.Lang;
+import Toybox.Position;
 import Toybox.Sensor;
 import Toybox.Timer;
 import Toybox.WatchUi;
@@ -48,6 +49,12 @@ class Tracker {
         _timer = new Timer.Timer();
     }
 
+    // GPS-Fix gut genug, damit die Aufzeichnung Positionen enthält (sonst fehlt die Heatmap).
+    function hasGps() as Boolean {
+        var pos = Position.getInfo();
+        return pos.accuracy >= Position.QUALITY_USABLE && pos.position != null;
+    }
+
     // START: neue Aufzeichnung beginnen oder nach Pause fortsetzen.
     function start() as Void {
         if (state == STATE_IDLE) {
@@ -76,7 +83,7 @@ class Tracker {
             (_session as ActivityRecording.Session).start();
             _timer.start(method(:onTick), 1000, true);
             state = STATE_RECORDING;
-            vibrate(1);
+            buzz(1);
         }
     }
 
@@ -88,7 +95,7 @@ class Tracker {
         (_session as ActivityRecording.Session).stop();
         _timer.stop();
         state = STATE_PAUSED;
-        vibrate(2);
+        buzz(2);
     }
 
     // Stop + Speichern: FIT-Datei landet in Garmin Connect und kann in BackTrack importiert werden.
@@ -145,7 +152,7 @@ class Tracker {
         var fast = speed >= SPRINT_SPEED;
         if (fast && !_inSprint) {
             sprints += 1;
-            vibrate(1);
+            buzz(1);
         }
         _inSprint = fast;
 
@@ -168,7 +175,7 @@ class Tracker {
         }
     }
 
-    private function vibrate(pulses as Number) as Void {
+    private function buzz(pulses as Number) as Void {
         if (!(Attention has :vibrate)) {
             return;
         }

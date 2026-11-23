@@ -15,6 +15,10 @@ class BackTrackDelegate extends WatchUi.BehaviorDelegate {
     function onSelect() as Boolean {
         if (_tracker.state == STATE_RECORDING) {
             _tracker.pause();
+        } else if (_tracker.state == STATE_IDLE && !_tracker.hasGps()) {
+            // Ohne GPS enthält die FIT-Datei keine Positionen und BackTrack kann sie nicht auswerten.
+            WatchUi.pushView(new WatchUi.Confirmation(WatchUi.loadResource(Rez.Strings.NoGpsConfirm) as String),
+                new NoGpsConfirmDelegate(_tracker), WatchUi.SLIDE_UP);
         } else {
             _tracker.start();
         }
@@ -68,5 +72,21 @@ class PauseMenuDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :discard) {
             _tracker.discard();
         }
+    }
+}
+
+class NoGpsConfirmDelegate extends WatchUi.ConfirmationDelegate {
+    private var _tracker as Tracker;
+
+    function initialize(tracker as Tracker) {
+        ConfirmationDelegate.initialize();
+        _tracker = tracker;
+    }
+
+    function onResponse(response as WatchUi.Confirm) as Boolean {
+        if (response == WatchUi.CONFIRM_YES) {
+            _tracker.start();
+        }
+        return true;
     }
 }

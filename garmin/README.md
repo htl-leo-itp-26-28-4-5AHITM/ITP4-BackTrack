@@ -4,6 +4,7 @@ Watch-App für Garmin-Uhren: Training oder Spiel direkt auf der Uhr starten, pau
 
 - **START/ENTER**: Aufzeichnung starten, pausieren oder fortsetzen
 - **BACK** (in der Pause): Menü mit Fortsetzen, Speichern und Verwerfen. Während der Aufzeichnung ignoriert die App BACK.
+- GPS: Oben steht „Warte auf GPS“ (gelb) bzw. „GPS bereit“ (grün). Ohne GPS fragt die App vor dem Start nach, weil BackTrack Aufzeichnungen ohne Positionen nicht auswerten kann. Draußen dauert der Fix meist unter einer Minute.
 - Anzeige: Zeit, Strecke, Puls, Tempo und Anzahl der Sprints. Bei jedem Sprint vibriert die Uhr kurz.
 
 Die Uhr schreibt eine normale FIT-Aktivität (Sportart Fußball) mit GPS, Puls, Strecke, Tempo, Höhe, Kadenz,
@@ -22,5 +23,4 @@ Synchronisation: Garmin Connect lädt die Aktivität automatisch hoch. Danach in
    GPS lässt sich im Simulator über *Simulation → Activity Data* abspielen.
 4. Auf die Uhr: `Monkey C: Build for Device`, dann die `.prg` per USB nach `GARMIN/APPS` kopieren
 
-Hinweis: Beim Schreiben war das SDK nicht installiert. Der Code ist also noch nicht kompiliert und nicht
-auf einer Uhr getestet.
+Baut mit SDK 9.3.0 und ist auf einer Forerunner 570 (47 mm, `fr57047mm`) installiert. Per Skript: `.\build.ps1 install` (bauen + auf die Uhr kopieren), `.\build.ps1 pull` (FIT-Dateien von der Uhr holen).

@@ -203,7 +203,12 @@ export function parseFit(data: ArrayBuffer | Uint8Array, fileName: string, playe
 
   if (points.length < 2) {
     const hasRecords = messages.some((m) => m.global === MSG.record);
-    throw new Error(`${fileName} enthält ${hasRecords ? 'keine GPS-Daten (Indoor-Aktivität?)' : 'zu wenige Messpunkte'}.`);
+    throw new Error(
+      hasRecords
+        ? `${fileName} enthält keine GPS-Daten: Die Uhr hatte beim Aufzeichnen keinen GPS-Empfang (z. B. drinnen). ` +
+            'Draußen starten und warten, bis die Uhr „GPS bereit“ anzeigt.'
+        : `${fileName} enthält zu wenige Messpunkte.`,
+    );
   }
   points.sort((a, b) => a.time - b.time);
 
