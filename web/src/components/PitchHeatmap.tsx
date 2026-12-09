@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef } from 'react';
-import type { Track } from '../types';
+import type { Track, TrackPoint } from '../types';
 import { PITCH_LENGTH_M, PITCH_WIDTH_M, toPitch, type Pitch } from '../lib/geo';
 import { drawHeatmap } from '../lib/heatmap';
 import { pitchForTracks } from '../lib/pitchFit';
@@ -8,7 +8,8 @@ import { pitchForTracks } from '../lib/pitchFit';
 export const PitchContext = createContext<Pitch | undefined>(undefined);
 
 // Aufenthaltsorte auf einem 105 × 68 m Spielfeld, für einen oder mehrere Spieler.
-export default function PitchHeatmap({ tracks }: { tracks: Track[] }) {
+// highlight: Messpunkte eines Zeitabschnitts (z. B. der Minute, über der im Verlauf die Maus steht), grün markiert.
+export default function PitchHeatmap({ tracks, highlight }: { tracks: Track[]; highlight?: TrackPoint[] }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const given = useContext(PitchContext);
   const pitch = useMemo(() => given ?? pitchForTracks(tracks), [given, tracks]);
@@ -29,6 +30,13 @@ export default function PitchHeatmap({ tracks }: { tracks: Track[] }) {
       return { x: x + 0.5, y: y + 0.5, value };
     });
   }, [tracks, pitch]);
+
+  // Weg in diesem Abschnitt und Position in seiner Mitte, in Spielfeld-Metern.
+  const marker = useMemo(() => {
+    if (!highlight?.length) return undefined;
+    const path = highlight.map((p) => toPitch(p.lat, p.lon, pitch));
+    return { path, at: path[Math.floor(path.length / 2)] };
+  }, [highlight, pitch]);
 
   useEffect(() => {
     const canvas = canvasRef.current!;
@@ -70,6 +78,13 @@ export default function PitchHeatmap({ tracks }: { tracks: Track[] }) {
           <path d="M16.5 26.7a9.15 9.15 0 010 14.6M88.5 26.7a9.15 9.15 0 000 14.6" />
         </svg>
         <canvas ref={canvasRef} className="pitch-heat" />
+        {marker && (
+          <svg viewBox="0 0 105 68" className="pitch-marker" aria-hidden>
+            <polyline points={marker.path.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ')} />
+            <circle cx={marker.at.x} cy={marker.at.y} r="3.2" className="halo" />
+            <circle cx={marker.at.x} cy={marker.at.y} r="1.3" className="dot" />
+          </svg>
+        )}
       </div>
       <figcaption>
         <span>105 × 68 m</span>

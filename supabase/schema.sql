@@ -144,6 +144,20 @@ alter table public.einheiten add column if not exists spiel_id uuid references p
 alter table public.einheiten add column if not exists created_by uuid default auth.uid() references public.profiles (id) on delete set null;
 create unique index if not exists einheiten_spiel_idx on public.einheiten (spiel_id) where spiel_id is not null;
 
+-- Notizen des Trainers: zu einer Einheit (Spiel/Training), zu einem Spieler oder zu einem Spieler in einer Einheit.
+-- Nur für den Trainer des Teams sichtbar, Spieler sehen sie nicht.
+create table if not exists public.notes (
+  id uuid primary key default gen_random_uuid(),
+  team_id uuid not null references public.teams (id) on delete cascade,
+  einheit_id uuid references public.einheiten (id) on delete cascade,
+  member_id uuid references public.members (id) on delete cascade,
+  text text not null check (length(trim(text)) > 0),
+  created_by uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  check (einheit_id is not null or member_id is not null)
+);
+create index if not exists notes_team_idx on public.notes (team_id);
+
 -- ---------- Hilfsfunktionen für die Regeln ----------
 -- security definer: laufen ohne RLS, sonst würden sich die Regeln gegenseitig endlos aufrufen.
 
@@ -235,6 +249,7 @@ alter table public.compare_requests enable row level security;
 alter table public.tracking_templates enable row level security;
 alter table public.template_teams enable row level security;
 alter table public.spiele enable row level security;
+alter table public.notes enable row level security;
 
 drop policy if exists "eigenes Profil lesen" on public.profiles;
 drop policy if exists "eigenes Profil anlegen" on public.profiles;
@@ -344,6 +359,11 @@ create policy "Eigene Messdaten hochladen" on public.tracks for insert to authen
   with check (is_me(member_id) and member_team(member_id) = team_id and einheit_team(einheit_id) = team_id);
 
 grant select, insert, update, delete on all tables in schema public to authenticated;
+
+-- Notizen: nur der Trainer des Teams.
+drop policy if exists "Notizen verwalten" on public.notes;
+create policy "Notizen verwalten" on public.notes for all to authenticated
+  using (is_trainer_of(team_id)) with check (is_trainer_of(team_id));
 
 -- ---------- Originaldateien (Storage) ----------
 -- Privater Bucket, Pfad <team_id>/<track>.<format>. Nur Trainer des Teams dürfen lesen, hochladen und löschen.
