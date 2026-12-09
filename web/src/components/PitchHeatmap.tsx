@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useRef } from 'react';
+import { createContext, useContext, useEffect, useId, useMemo, useRef } from 'react';
 import type { Track, TrackPoint } from '../types';
 import { PITCH_LENGTH_M, PITCH_WIDTH_M, toPitch, type Pitch } from '../lib/geo';
 import { drawHeatmap } from '../lib/heatmap';
@@ -11,6 +11,7 @@ export const PitchContext = createContext<Pitch | undefined>(undefined);
 // highlight: Messpunkte eines Zeitabschnitts (z. B. der Minute, über der im Verlauf die Maus steht), grün markiert.
 export default function PitchHeatmap({ tracks, highlight }: { tracks: Track[]; highlight?: TrackPoint[] }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const glowId = `glow${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`; // ohne Doppelpunkte, sonst greift url(#…) nicht überall
   const given = useContext(PitchContext);
   const pitch = useMemo(() => given ?? pitchForTracks(tracks), [given, tracks]);
 
@@ -31,11 +32,11 @@ export default function PitchHeatmap({ tracks, highlight }: { tracks: Track[]; h
     });
   }, [tracks, pitch]);
 
-  // Weg in diesem Abschnitt und Position in seiner Mitte, in Spielfeld-Metern.
+  // Position in der Mitte des Abschnitts, in Spielfeld-Metern.
   const marker = useMemo(() => {
     if (!highlight?.length) return undefined;
-    const path = highlight.map((p) => toPitch(p.lat, p.lon, pitch));
-    return { path, at: path[Math.floor(path.length / 2)] };
+    const p = highlight[Math.floor(highlight.length / 2)];
+    return toPitch(p.lat, p.lon, pitch);
   }, [highlight, pitch]);
 
   useEffect(() => {
@@ -79,10 +80,16 @@ export default function PitchHeatmap({ tracks, highlight }: { tracks: Track[]; h
         </svg>
         <canvas ref={canvasRef} className="pitch-heat" />
         {marker && (
+          // Weicher Fleck wie die Heatmap-Punkte (gleicher Radius, gleicher Verlauf), nur in Grün.
           <svg viewBox="0 0 105 68" className="pitch-marker" aria-hidden>
-            <polyline points={marker.path.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ')} />
-            <circle cx={marker.at.x} cy={marker.at.y} r="3.2" className="halo" />
-            <circle cx={marker.at.x} cy={marker.at.y} r="1.3" className="dot" />
+            <defs>
+              <radialGradient id={glowId}>
+                <stop offset="0" stopColor="#3ddc84" stopOpacity="0.95" />
+                <stop offset="0.45" stopColor="#3ddc84" stopOpacity="0.6" />
+                <stop offset="1" stopColor="#3ddc84" stopOpacity="0" />
+              </radialGradient>
+            </defs>
+            <circle cx={marker.x} cy={marker.y} r="4" fill={`url(#${glowId})`} />
           </svg>
         )}
       </div>
