@@ -33,6 +33,7 @@ Webseite umgeht und die Datenbank direkt abfragt.
 | `tracking_templates` | Vorlagen: Platz-Eckpunkte, Strafräume, Spieldaten | Ersteller, Trainer und Spieler der zugewiesenen Teams | Ersteller                 |
 | `template_teams`   | Zuweisung Vorlage → Team                  | Trainer und Spieler des Teams                             | Ersteller der Vorlage, nur an eigene Teams |
 | `spiele`           | angelegte Spiele (aus Vorlage), Messdaten hängen als Einheit dran | Ersteller, Trainer des Teams, Spieler bei Team-Spielen | Ersteller          |
+| `notes`            | Trainer-Notizen zu Einheiten und Spielern | nur der Trainer des Teams                                 | Trainer                        |
 
 Spieler dürfen zusätzlich zu einem Spiel ihres Teams die Einheit anlegen und ihre **eigenen** Tracks
 hochladen (nur einfügen, nicht ändern oder löschen).

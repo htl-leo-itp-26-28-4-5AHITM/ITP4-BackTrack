@@ -1,11 +1,20 @@
 import type { Metrics, Track } from '../types';
-import PitchHeatmap from '../components/PitchHeatmap';
+import type { Pitch } from '../lib/geo';
+import PitchHeatmap, { PitchContext } from '../components/PitchHeatmap';
 import { CompareSpeedChart } from '../components/Charts';
 import { fmt } from '../lib/format';
+import { useSpeedUnit } from '../lib/units';
 
 export interface Choice {
   id: string;
   label: string;
+}
+
+// Auswahl der Einheit (Spiel/Training) für eine Seite, damit Spieler aus verschiedenen Spielen verglichen werden können.
+export interface EinheitPick {
+  value: string;
+  options: Choice[];
+  onChange: (id: string) => void;
 }
 
 interface Props {
@@ -15,13 +24,21 @@ interface Props {
   optionsA: Choice[]; // Auswahl links
   optionsB?: Choice[]; // Auswahl rechts, sonst wie links
   onChange: (a: string, b: string) => void;
+  einheitA?: EinheitPick;
+  einheitB?: EinheitPick;
+  pitchA?: Pitch; // Platz der Einheit links, sonst aus dem Kontext bzw. den Daten
+  pitchB?: Pitch;
+  labelA?: string; // Einheit der Seite, wird bei unterschiedlichen Einheiten angezeigt
+  labelB?: string;
 }
 
-const ROWS: [string, (m: Metrics) => number, (v: number) => string][] = [
+type Row = [string, (m: Metrics) => number, (v: number) => string];
+
+const rows = (speed: (kmh: number) => string): Row[] => [
   ['Strecke', (m) => m.distanceKm, (v) => `${fmt.km(v)} km`],
   ['Intensität', (m) => m.metersPerMin, (v) => `${fmt.int(v)} m/min`],
-  ['Top-Speed', (m) => m.maxSpeedKmh, (v) => `${fmt.kmh(v)} km/h`],
-  ['Ø Tempo', (m) => m.avgSpeedKmh, (v) => `${fmt.kmh(v)} km/h`],
+  ['Top-Speed', (m) => m.maxSpeedKmh, speed],
+  ['Ø Tempo', (m) => m.avgSpeedKmh, speed],
   ['Sprints', (m) => m.sprints, fmt.int],
   ['Antritte', (m) => m.accelerations, fmt.int],
   ['Sprint-Strecke', (m) => m.speedZones[4].meters + m.speedZones[3].meters, (v) => `${fmt.int(v)} m`],
@@ -29,16 +46,20 @@ const ROWS: [string, (m: Metrics) => number, (v: number) => string][] = [
   ['Max. Puls', (m) => m.maxHr ?? 0, (v) => `${fmt.int(v)} bpm`],
 ];
 
-export default function ComparePage({ a, b, metrics, optionsA, optionsB = optionsA, onChange }: Props) {
+export default function ComparePage(props: Props) {
+  const { a, b, metrics, optionsA, optionsB = optionsA, onChange, einheitA, einheitB } = props;
   const ma = metrics.get(a.id)!;
   const mb = metrics.get(b.id)!;
+  const speed = useSpeedUnit();
+  const labels = props.labelA !== props.labelB ? [props.labelA, props.labelB] : [];
+  const name = (t: Track, i: number) => (labels[i] ? `${t.player.name} (${labels[i]})` : t.player.name);
 
   return (
     <div className="page">
       <section className="versus">
-        <PlayerPick id="compare-a" track={a} options={optionsA} side="a" onChange={(id) => onChange(id, b.id)} />
+        <PlayerPick id="compare-a" track={a} options={optionsA} einheit={einheitA} side="a" onChange={(id) => onChange(id, b.id)} />
         <span className="vs">vs</span>
-        <PlayerPick id="compare-b" track={b} options={optionsB} side="b" onChange={(id) => onChange(a.id, id)} />
+        <PlayerPick id="compare-b" track={b} options={optionsB} einheit={einheitB} side="b" onChange={(id) => onChange(a.id, id)} />
       </section>
 
       <section className="panel">
@@ -46,7 +67,7 @@ export default function ComparePage({ a, b, metrics, optionsA, optionsB = option
           <h2>Kennzahlen</h2>
         </header>
         <ul className="duel">
-          {ROWS.map(([label, get, f]) => {
+          {rows(speed.text).map(([label, get, f]) => {
             const va = get(ma);
             const vb = get(mb);
             const max = Math.max(va, vb) || 1;
@@ -71,10 +92,10 @@ export default function ComparePage({ a, b, metrics, optionsA, optionsB = option
         <header className="panel-head">
           <h2>Tempo pro Minute</h2>
           <p className="legend">
-            <span className="key key-accent" /> {a.player.name} <span className="key key-second" /> {b.player.name}
+            <span className="key key-accent" /> {name(a, 0)} <span className="key key-second" /> {name(b, 1)}
           </p>
         </header>
-        <CompareSpeedChart a={{ name: a.player.name, metrics: ma }} b={{ name: b.player.name, metrics: mb }} />
+        <CompareSpeedChart unit={speed.unit} a={{ name: name(a, 0), metrics: ma }} b={{ name: name(b, 1), metrics: mb }} />
       </section>
 
       <div className="grid-2">
@@ -84,8 +105,11 @@ export default function ComparePage({ a, b, metrics, optionsA, optionsB = option
               <h2>
                 <span className={`key ${i === 0 ? 'key-accent' : 'key-second'}`} /> {t.player.name}
               </h2>
+              {labels[i] && <p className="muted small">{labels[i]}</p>}
             </header>
-            <PitchHeatmap tracks={[t]} />
+            <SidePitch pitch={i === 0 ? props.pitchA : props.pitchB}>
+              <PitchHeatmap tracks={[t]} />
+            </SidePitch>
           </section>
         ))}
       </div>
@@ -93,8 +117,21 @@ export default function ComparePage({ a, b, metrics, optionsA, optionsB = option
   );
 }
 
-function PlayerPick(props: { id: string; track: Track; options: Choice[]; side: 'a' | 'b'; onChange: (id: string) => void }) {
+// Eigener Platz pro Seite, wenn die beiden Spieler aus verschiedenen Einheiten kommen.
+function SidePitch({ pitch, children }: { pitch?: Pitch; children: React.ReactNode }) {
+  return pitch ? <PitchContext.Provider value={pitch}>{children}</PitchContext.Provider> : <>{children}</>;
+}
+
+function PlayerPick(props: {
+  id: string;
+  track: Track;
+  options: Choice[];
+  einheit?: EinheitPick;
+  side: 'a' | 'b';
+  onChange: (id: string) => void;
+}) {
   const t = props.track;
+  const e = props.einheit;
   return (
     <div className={`pick pick-${props.side}`}>
       <span className="jersey">{t.player.number ?? '–'}</span>
@@ -102,13 +139,27 @@ function PlayerPick(props: { id: string; track: Track; options: Choice[]; side: 
         <label htmlFor={props.id} className="muted small">
           {t.player.position ?? t.player.name}
         </label>
-        <select id={props.id} value={t.id} onChange={(e) => props.onChange(e.target.value)}>
+        <select id={props.id} value={t.id} onChange={(ev) => props.onChange(ev.target.value)}>
           {props.options.map((x) => (
             <option key={x.id} value={x.id}>
               {x.label}
             </option>
           ))}
         </select>
+        {e && (
+          <select
+            className="pick-einheit"
+            aria-label={`Einheit ${props.side === 'a' ? 'links' : 'rechts'}`}
+            value={e.value}
+            onChange={(ev) => e.onChange(ev.target.value)}
+          >
+            {e.options.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.label}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
     </div>
   );
