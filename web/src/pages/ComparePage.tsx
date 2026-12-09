@@ -1,4 +1,6 @@
+import { useMemo, useState } from 'react';
 import type { Metrics, Track } from '../types';
+import { pointsInMinute } from '../lib/metrics';
 import type { Pitch } from '../lib/geo';
 import PitchHeatmap, { PitchContext } from '../components/PitchHeatmap';
 import { CompareSpeedChart } from '../components/Charts';
@@ -53,6 +55,15 @@ export default function ComparePage(props: Props) {
   const speed = useSpeedUnit();
   const labels = props.labelA !== props.labelB ? [props.labelA, props.labelB] : [];
   const name = (t: Track, i: number) => (labels[i] ? `${t.player.name} (${labels[i]})` : t.player.name);
+  const nameA = name(a, 0);
+  const nameB = name(b, 1);
+  // Stabile Objekte, damit das Diagramm beim Mausbewegen nicht neu gezeichnet wird.
+  const chartA = useMemo(() => ({ name: nameA, metrics: ma }), [nameA, ma]);
+  const chartB = useMemo(() => ({ name: nameB, metrics: mb }), [nameB, mb]);
+  // Minute unter der Maus im Tempo-Diagramm: diese Position leuchtet auf beiden Heatmaps grün.
+  const [minute, setMinute] = useState<number | null>(null);
+  const highlightA = useMemo(() => pointsInMinute(a, minute), [a, minute]);
+  const highlightB = useMemo(() => pointsInMinute(b, minute), [b, minute]);
 
   return (
     <div className="page">
@@ -92,10 +103,10 @@ export default function ComparePage(props: Props) {
         <header className="panel-head">
           <h2>Tempo pro Minute</h2>
           <p className="legend">
-            <span className="key key-accent" /> {name(a, 0)} <span className="key key-second" /> {name(b, 1)}
+            <span className="key key-accent" /> {nameA} <span className="key key-second" /> {nameB}
           </p>
         </header>
-        <CompareSpeedChart unit={speed.unit} a={{ name: name(a, 0), metrics: ma }} b={{ name: name(b, 1), metrics: mb }} />
+        <CompareSpeedChart unit={speed.unit} a={chartA} b={chartB} onMinute={setMinute} />
       </section>
 
       <div className="grid-2">
@@ -105,10 +116,18 @@ export default function ComparePage(props: Props) {
               <h2>
                 <span className={`key ${i === 0 ? 'key-accent' : 'key-second'}`} /> {t.player.name}
               </h2>
-              {labels[i] && <p className="muted small">{labels[i]}</p>}
+              <p className="muted small">
+                {minute !== null && (i === 0 ? highlightA : highlightB)?.length ? (
+                  <>
+                    <span className="key key-marker" /> Minute {minute}'
+                  </>
+                ) : (
+                  labels[i]
+                )}
+              </p>
             </header>
             <SidePitch pitch={i === 0 ? props.pitchA : props.pitchB}>
-              <PitchHeatmap tracks={[t]} />
+              <PitchHeatmap tracks={[t]} highlight={i === 0 ? highlightA : highlightB} />
             </SidePitch>
           </section>
         ))}

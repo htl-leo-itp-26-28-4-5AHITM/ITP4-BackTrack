@@ -107,19 +107,22 @@ export const SpeedHrChart = memo(function SpeedHrChart({
 });
 
 // Tempo von zwei Spielern über die Zeit.
-export function CompareSpeedChart({
+// onMinute wie bei SpeedHrChart: Minute unter der Maus, null beim Verlassen.
+export const CompareSpeedChart = memo(function CompareSpeedChart({
   a,
   b,
   unit = 'kmh',
+  onMinute,
 }: {
   a: { name: string; metrics: Metrics };
   b: { name: string; metrics: Metrics };
   unit?: SpeedUnit;
+  onMinute?: (minute: number | null) => void;
 }) {
   const c = themeColors();
   const base = baseOptions();
   return (
-    <div className="chart" style={{ height: 260 }}>
+    <div className="chart" style={{ height: 260 }} onMouseLeave={() => onMinute?.(null)}>
       <Line
         data={{
           labels: minuteLabels([a.metrics, b.metrics]),
@@ -134,12 +137,13 @@ export function CompareSpeedChart({
             ...base.plugins,
             tooltip: { ...base.plugins.tooltip, callbacks: { label: (ctx) => ` ${ctx.dataset.label}: ${speedTooltip(unit)(ctx.parsed.y ?? 0)}` } },
           },
+          onHover: (_e, active) => onMinute?.(active.length ? active[0].index : null),
           scales: { ...base.scales, y: speedAxis(unit, base.scales.y) },
         }}
       />
     </div>
   );
-}
+});
 
 // Strecke pro Spieler, sortiert, für die Übersicht.
 export function DistanceChart({ rows }: { rows: { name: string; km: number }[] }) {

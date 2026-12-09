@@ -5,7 +5,7 @@ import PitchHeatmap from '../components/PitchHeatmap';
 import ZoneBars from '../components/ZoneBars';
 import { SpeedHrChart } from '../components/Charts';
 import { fmt } from '../lib/format';
-import { rank, SPEED_ZONES } from '../lib/metrics';
+import { pointsInMinute, rank, SPEED_ZONES } from '../lib/metrics';
 import { useSpeedUnit } from '../lib/units';
 import { downloadTrack, type ExportFormat } from '../lib/export';
 
@@ -42,11 +42,7 @@ export default function PlayerPage({ track, metrics: m, all, choices, value, onS
   const speed = useSpeedUnit();
   // Minute, über der im Verlauf gerade die Maus steht: ihre Messpunkte leuchten auf der Heatmap grün.
   const [minute, setMinute] = useState<number | null>(null);
-  const start = track.points[0]?.time ?? 0;
-  const highlight = useMemo(
-    () => (minute === null ? undefined : track.points.filter((x) => Math.floor((x.time - start) / 60_000) === minute)),
-    [minute, track, start],
-  );
+  const highlight = useMemo(() => pointsInMinute(track, minute), [track, minute]);
   const at = minute === null ? undefined : m.series[minute];
   // Ab zwei Spielern: "Platz 2 von 4" unter den Kennzahlen
   const place = (get: (x: Metrics) => number | undefined) => {
