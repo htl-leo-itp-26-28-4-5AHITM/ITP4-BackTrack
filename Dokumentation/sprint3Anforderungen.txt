@@ -1,0 +1,4 @@
+vergleiche spieler aus mehreren spielen 
+verlauf mit der Geschwindigkeit -> Punkt auf heatmap 
+Notizen für Trainer 
+Möglichkeit der Umstellung der Einheit 
