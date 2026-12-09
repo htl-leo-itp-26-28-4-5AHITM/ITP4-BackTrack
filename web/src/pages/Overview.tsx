@@ -5,6 +5,7 @@ import PitchHeatmap from '../components/PitchHeatmap';
 import { DistanceChart } from '../components/Charts';
 import { ArrowIcon, DownloadIcon } from '../components/Icons';
 import { fmt } from '../lib/format';
+import { useSpeedUnit } from '../lib/units';
 import { download, teamCsv } from '../lib/csv';
 
 interface Props {
@@ -25,6 +26,7 @@ const COLUMNS: { key: SortKey; label: string; unit?: string }[] = [
 
 export default function Overview({ tracks, metrics, onOpen }: Props) {
   const [sort, setSort] = useState<SortKey>('distanceKm');
+  const speed = useSpeedUnit();
 
   const rows = tracks.map((t) => ({ track: t, m: metrics.get(t.id)! }));
   const value = (r: (typeof rows)[number], key: SortKey) =>
@@ -44,8 +46,8 @@ export default function Overview({ tracks, metrics, onOpen }: Props) {
         <Stat label="Ø pro Spieler" value={fmt.km(totalKm / rows.length)} unit="km" />
         <Stat
           label="Top-Speed"
-          value={fmt.kmh(fastest.m.maxSpeedKmh)}
-          unit="km/h"
+          value={speed.num(fastest.m.maxSpeedKmh)}
+          unit={speed.label}
           note={fastest.track.player.name}
         />
         <Stat
@@ -80,7 +82,7 @@ export default function Overview({ tracks, metrics, onOpen }: Props) {
                   <th key={c.key} className="num">
                     <button className={sort === c.key ? 'th active' : 'th'} onClick={() => setSort(c.key)}>
                       {c.label}
-                      {c.unit && <span className="unit">{c.unit}</span>}
+                      {c.unit && <span className="unit">{c.key === 'maxSpeedKmh' ? speed.label : c.unit}</span>}
                     </button>
                   </th>
                 ))}
@@ -101,7 +103,7 @@ export default function Overview({ tracks, metrics, onOpen }: Props) {
                   </td>
                   <td className="num">{fmt.km(m.distanceKm)}</td>
                   <td className="num">{fmt.int(m.metersPerMin)}</td>
-                  <td className="num">{fmt.kmh(m.maxSpeedKmh)}</td>
+                  <td className="num">{speed.num(m.maxSpeedKmh)}</td>
                   <td className="num">{m.sprints}</td>
                   <td className="num">{fmt.bpm(m.avgHr)}</td>
                   <td className="go">

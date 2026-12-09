@@ -196,6 +196,11 @@ function PlayerCompare({ club, partners }: { club: Club; partners: Partner[] }) 
     return [mineList[0]?.trackId, theirs[0]?.trackId];
   }, [pick, mineList, theirs]);
 
+  const einheitA = mineList.find((m) => m.trackId === aId)?.einheit;
+  const einheitB = theirs.find((t) => t.trackId === bId)?.einheit;
+  const pitchA = useEinheitPitch(einheitA?.id, loaded ? [loaded.a] : []);
+  const pitchB = useEinheitPitch(einheitB?.id, loaded ? [loaded.b] : []);
+
   useEffect(() => {
     setLoaded(undefined);
     if (!aId || !bId || !partner) return;
@@ -267,6 +272,10 @@ function PlayerCompare({ club, partners }: { club: Club; partners: Partner[] }) 
           optionsA={mineList.map((m) => ({ id: m.trackId, label: `Ich · ${entryLabel(m.einheit)}` }))}
           optionsB={theirs.map((t) => ({ id: t.trackId, label: `${t.member.name} · ${entryLabel(t.einheit)}` }))}
           onChange={(a, b) => setPick([a, b])}
+          pitchA={pitchA}
+          pitchB={pitchB}
+          labelA={einheitA && entryLabel(einheitA)}
+          labelB={einheitB && entryLabel(einheitB)}
         />
       )}
     </div>

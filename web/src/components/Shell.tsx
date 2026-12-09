@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { User } from '../lib/auth';
 import { LogoutIcon } from './Icons';
+import { SPEED_UNITS, setSpeedUnit, useSpeedUnit, type SpeedUnit } from '../lib/units';
 
 export interface NavItem {
   key: string;
@@ -30,6 +31,7 @@ export default function Shell({ user, nav, active, sidebar, roleSwitch, onLogout
     .join('')
     .slice(0, 2)
     .toUpperCase();
+  const { unit } = useSpeedUnit();
 
   return (
     <div className="shell">
@@ -57,6 +59,16 @@ export default function Shell({ user, nav, active, sidebar, roleSwitch, onLogout
         )}
 
         <div className="account">
+          <label className="unit-pick">
+            <span className="muted small">Tempo in</span>
+            <select value={unit} onChange={(e) => setSpeedUnit(e.target.value as SpeedUnit)} aria-label="Einheit für Geschwindigkeiten">
+              {SPEED_UNITS.map((u) => (
+                <option key={u.id} value={u.id} title={u.hint}>
+                  {u.label}
+                </option>
+              ))}
+            </select>
+          </label>
           {roleSwitch && (
             <button className="role-switch" onClick={roleSwitch.onClick}>
               {roleSwitch.label}

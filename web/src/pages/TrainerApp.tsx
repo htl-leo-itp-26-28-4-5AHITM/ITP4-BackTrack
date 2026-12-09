@@ -14,8 +14,10 @@ import { PitchContext } from '../components/PitchHeatmap';
 import { useEinheitPitch } from '../lib/pitchFit';
 import Overview from './Overview';
 import PlayerPage from './PlayerPage';
-import ComparePage from './ComparePage';
+import TrainerCompare from './TrainerCompare';
 import KaderPage from './KaderPage';
+import NotesPanel from '../components/NotesPanel';
+import { useNotes, type Note } from '../lib/notes';
 import SpielePage from './SpielePage';
 
 // Beispiel-ZIP in public/samples: die GPX-Dateien plus index.json mit Spielernamen und Rückennummern.
@@ -44,7 +46,6 @@ export default function TrainerApp({ user, onLogout, onSwitchRole, onCreatePlaye
   const [tracks, setTracks] = useState<Track[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const [compare, setCompare] = useState<[string, string]>();
   const playerAccount = hasRole(user, 'spieler');
 
   // Jeder Trainer sieht nur seine eigenen Teams.
@@ -91,6 +92,7 @@ export default function TrainerApp({ user, onLogout, onSwitchRole, onCreatePlaye
 
   const metrics = useMemo(() => new Map(tracks.map((t) => [t.id, computeMetrics(t)])), [tracks]);
   const pitch = useEinheitPitch(einheit?.id, tracks);
+  const notes = useNotes(team?.id);
 
   async function addFiles(files: File[]) {
     if (!files.length || !team) return;
@@ -150,7 +152,13 @@ export default function TrainerApp({ user, onLogout, onSwitchRole, onCreatePlaye
   }
 
   const player = route.page === 'player' ? (tracks.find((t) => t.id === route.id) ?? tracks[0]) : undefined;
-  const [aId, bId] = compare ?? [tracks[0]?.id, tracks[1]?.id ?? tracks[0]?.id];
+  const einheitLabel = (id?: string) => {
+    const e = einheiten.find((x) => x.id === id);
+    return e ? `${fmt.short(e.start)} · ${e.title}` : undefined;
+  };
+  const memberName = (id?: string) => team.members.find((m) => m.id === id)?.name;
+  const playerMember = player && einheit?.entries.find((x) => x.trackId === player.id)?.memberId;
+  const allEinheiten = club.einheiten.filter((e) => teams.some((t) => t.id === e.teamId)).sort((a, b) => b.start - a.start);
   const empty = !einheit;
   const page = route.page === 'kader' || route.page === 'spiele' || !empty ? route.page : 'upload';
 
@@ -260,6 +268,12 @@ export default function TrainerApp({ user, onLogout, onSwitchRole, onCreatePlaye
         )
       }
     >
+      {notes.error && (
+        <div className="error" role="alert">
+          <p>Notizen: {notes.error}</p>
+        </div>
+      )}
+
       {actions.error && (
         <div className="error" role="alert">
           <p>{actions.error}</p>
@@ -320,7 +334,22 @@ export default function TrainerApp({ user, onLogout, onSwitchRole, onCreatePlaye
       )}
 
       <PitchContext.Provider value={pitch}>
-        {tracks.length > 0 && page === 'overview' && <Overview tracks={tracks} metrics={metrics} onOpen={(id) => go(`spieler-${id}`)} />}
+        {tracks.length > 0 && page === 'overview' && einheit && (
+          <>
+            <Overview tracks={tracks} metrics={metrics} onOpen={(id) => go(`spieler-${id}`)} />
+            <div className="page">
+              <NotesPanel
+                title={`Notizen zu „${einheit.title}“`}
+                hint="Nur für dich sichtbar · Spieler-Notizen dieser Einheit stehen mit Namen dabei"
+                notes={notes.notes.filter((n) => n.einheitId === einheit.id)}
+                context={(n: Note) => memberName(n.memberId)}
+                onAdd={(text) => notes.add({ einheitId: einheit.id, text })}
+                onUpdate={notes.update}
+                onDelete={notes.remove}
+              />
+            </div>
+          </>
+        )}
         {tracks.length > 0 && page === 'player' && player && (
           <PlayerPage
             track={player}
@@ -329,6 +358,26 @@ export default function TrainerApp({ user, onLogout, onSwitchRole, onCreatePlaye
             choices={tracks.map((t) => ({ id: t.id, label: `${t.player.number ? `${t.player.number} · ` : ''}${t.player.name}` }))}
             value={player.id}
             onSelect={(id) => go(`spieler-${id}`)}
+            notes={
+              playerMember && (
+                <NotesPanel
+                  key={playerMember}
+                  title={`Notizen zu ${player.player.name}`}
+                  hint="Nur für dich sichtbar · alle Einheiten"
+                  notes={notes.notes.filter((n) => n.memberId === playerMember)}
+                  context={(n: Note) => einheitLabel(n.einheitId) ?? 'Allgemein'}
+                  scopes={[
+                    { id: 'einheit', label: `Zu dieser Einheit (${einheitLabel(einheit?.id)})` },
+                    { id: 'allgemein', label: 'Allgemein zum Spieler' },
+                  ]}
+                  onAdd={(text, scope) =>
+                    notes.add({ memberId: playerMember, einheitId: scope === 'einheit' ? einheit?.id : undefined, text })
+                  }
+                  onUpdate={notes.update}
+                  onDelete={notes.remove}
+                />
+              )
+            }
             onOriginal={() =>
               db
                 .getOriginal(team.id, player)
@@ -343,14 +392,8 @@ export default function TrainerApp({ user, onLogout, onSwitchRole, onCreatePlaye
             }
           />
         )}
-        {tracks.length > 0 && page === 'compare' && aId && bId && (
-          <ComparePage
-            a={tracks.find((t) => t.id === aId) ?? tracks[0]}
-            b={tracks.find((t) => t.id === bId) ?? tracks[0]}
-            metrics={metrics}
-            optionsA={tracks.map((t) => ({ id: t.id, label: t.player.name }))}
-            onChange={(a, b) => setCompare([a, b])}
-          />
+        {tracks.length > 0 && page === 'compare' && einheit && (
+          <TrainerCompare key={einheit.id} teams={teams} einheiten={allEinheiten} current={einheit} tracks={tracks} />
         )}
       </PitchContext.Provider>
     </Shell>

@@ -559,6 +559,15 @@ select {
   fill: var(--pitch-line);
 }
 
+/* Position zur gewählten Minute im Verlauf. Das Feld ist immer dunkel, daher ein festes, helles Grün. */
+.pitch-marker {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 .pitch-figure figcaption {
   display: flex;
   justify-content: space-between;
@@ -603,6 +612,12 @@ select {
 
 .key-hr {
   background: var(--hr);
+}
+
+.key-marker {
+  background: #3ddc84;
+  border-radius: 50%;
+  margin-left: 0;
 }
 
 .zones {
@@ -732,6 +747,12 @@ select {
 
 .pick-b select {
   text-align: right;
+}
+
+.pick-body select.pick-einheit {
+  font-weight: 400;
+  font-size: 0.85rem;
+  color: var(--muted);
 }
 
 .duel {
@@ -1369,6 +1390,22 @@ select {
 .account {
   flex-direction: column;
   align-items: stretch;
+}
+
+.unit-pick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.unit-pick select {
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 0.85rem;
 }
 
 .account-row {
@@ -2133,4 +2170,78 @@ label.btn.disabled {
   color: inherit;
   font: inherit;
   font-size: 0.85rem;
+}
+
+/* ---------- Notizen (Trainer) ---------- */
+
+.note-new,
+.note-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.notes-panel textarea {
+  width: 100%;
+  padding: 0.7rem 0.9rem;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  resize: vertical;
+}
+
+.notes-panel textarea:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.note-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.note-actions select {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.note-list {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.note-list li {
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.note-meta {
+  margin: 0 0 0.25rem;
+}
+
+.note-text {
+  margin: 0 0 0.35rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.note-list .note-actions {
+  justify-content: flex-start;
+  font-size: 0.85rem;
+}
+
+.link.danger {
+  color: var(--bad);
 }

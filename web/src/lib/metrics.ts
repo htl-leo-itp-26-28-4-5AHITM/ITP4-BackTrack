@@ -222,3 +222,10 @@ function sum(values: number[]) {
 export function rank(value: number, all: number[]) {
   return 1 + all.filter((v) => v > value).length;
 }
+
+// Messpunkte einer Minute (gezählt ab Beginn der Aufzeichnung, wie in metrics.series), z. B. für den Heatmap-Marker.
+export function pointsInMinute(track: Track, minute: number | null): TrackPoint[] | undefined {
+  if (minute === null || !track.points.length) return undefined;
+  const start = track.points[0].time;
+  return track.points.filter((p) => Math.floor((p.time - start) / 60_000) === minute);
+}

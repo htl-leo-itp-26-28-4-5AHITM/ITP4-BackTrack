@@ -1,10 +1,12 @@
+import { useMemo, useState, type ReactNode } from 'react';
 import type { Metrics, Track } from '../types';
 import Stat from '../components/Stat';
 import PitchHeatmap from '../components/PitchHeatmap';
 import ZoneBars from '../components/ZoneBars';
 import { SpeedHrChart } from '../components/Charts';
 import { fmt } from '../lib/format';
-import { rank } from '../lib/metrics';
+import { pointsInMinute, rank, SPEED_ZONES } from '../lib/metrics';
+import { useSpeedUnit } from '../lib/units';
 import { downloadTrack, type ExportFormat } from '../lib/export';
 
 interface Props {
@@ -15,6 +17,7 @@ interface Props {
   value: string;
   onSelect: (id: string) => void;
   onOriginal?: () => void; // Originaldatei laden (nur Trainer)
+  notes?: ReactNode; // Notizen-Bereich (nur Trainer)
 }
 
 const EXPORTS: { format: ExportFormat; label: string; hint: string }[] = [
@@ -33,9 +36,14 @@ const SPORTS: Record<string, string> = {
   cycling: 'Radfahren',
 };
 
-export default function PlayerPage({ track, metrics: m, all, choices, value, onSelect, onOriginal }: Props) {
+export default function PlayerPage({ track, metrics: m, all, choices, value, onSelect, onOriginal, notes }: Props) {
   const src = track.source;
   const p = track.player;
+  const speed = useSpeedUnit();
+  // Minute, über der im Verlauf gerade die Maus steht: ihre Messpunkte leuchten auf der Heatmap grün.
+  const [minute, setMinute] = useState<number | null>(null);
+  const highlight = useMemo(() => pointsInMinute(track, minute), [track, minute]);
+  const at = minute === null ? undefined : m.series[minute];
   // Ab zwei Spielern: "Platz 2 von 4" unter den Kennzahlen
   const place = (get: (x: Metrics) => number | undefined) => {
     const v = get(m);
@@ -67,7 +75,7 @@ export default function PlayerPage({ track, metrics: m, all, choices, value, onS
 
       <div className="stats stats-4">
         <Stat label="Strecke" value={fmt.km(m.distanceKm)} unit="km" note={`${fmt.int(m.metersPerMin)} m/min${place((x) => x.distanceKm)}`} accent />
-        <Stat label="Top-Speed" value={fmt.kmh(m.maxSpeedKmh)} unit="km/h" note={`Ø ${fmt.kmh(m.avgSpeedKmh)} km/h${place((x) => x.maxSpeedKmh)}`} />
+        <Stat label="Top-Speed" value={speed.num(m.maxSpeedKmh)} unit={speed.label} note={`Ø ${speed.text(m.avgSpeedKmh)}${place((x) => x.maxSpeedKmh)}`} />
         <Stat label="Puls" value={fmt.bpm(m.avgHr)} unit="bpm Ø" note={`max. ${fmt.bpm(m.maxHr)} bpm${place((x) => x.avgHr)}`} />
         <Stat label="Sprints" value={fmt.int(m.sprints)} note={`${m.accelerations} Antritte · ${m.decelerations} Abstopper${place((x) => x.sprints)}`} />
       </div>
@@ -79,15 +87,26 @@ export default function PlayerPage({ track, metrics: m, all, choices, value, onS
             <span className="key key-accent" /> Tempo <span className="key key-hr" /> Puls
           </p>
         </header>
-        <SpeedHrChart metrics={m} />
+        <SpeedHrChart metrics={m} unit={speed.unit} onMinute={setMinute} />
       </section>
 
       <div className="grid-2">
         <section className="panel">
           <header className="panel-head">
             <h2>Heatmap</h2>
+            <p className="muted small">
+              {at && highlight?.length ? (
+                <>
+                  <span className="key key-marker" /> Minute {at.minute}'
+                  {at.kmh !== null && ` · ${speed.text(at.kmh)}`}
+                  {at.hr !== null && ` · ${fmt.int(at.hr)} bpm`}
+                </>
+              ) : (
+                'Im Verlauf über eine Minute fahren, um die Position zu sehen'
+              )}
+            </p>
           </header>
-          <PitchHeatmap tracks={[track]} />
+          <PitchHeatmap tracks={[track]} highlight={highlight} />
         </section>
 
         <section className="panel">
@@ -115,7 +134,7 @@ export default function PlayerPage({ track, metrics: m, all, choices, value, onS
                   <th>Minute</th>
                   <th className="num">Dauer (s)</th>
                   <th className="num">Strecke (m)</th>
-                  <th className="num">Top (km/h)</th>
+                  <th className="num">Top ({speed.label})</th>
                   <th className="num">Antritt (m/s²)</th>
                   <th className="num">Ø Puls</th>
                 </tr>
@@ -126,7 +145,7 @@ export default function PlayerPage({ track, metrics: m, all, choices, value, onS
                     <td>{fmt.int(Math.floor(e.offsetMin) + 1)}.</td>
                     <td className="num">{fmt.int(e.durationS)}</td>
                     <td className="num">{fmt.int(e.distanceM)}</td>
-                    <td className="num">{fmt.kmh(e.maxKmh)}</td>
+                    <td className="num">{speed.num(e.maxKmh)}</td>
                     <td className="num">{fmt.kmh(e.peakAccel)}</td>
                     <td className="num">{fmt.bpm(e.avgHr)}</td>
                   </tr>
@@ -145,7 +164,7 @@ export default function PlayerPage({ track, metrics: m, all, choices, value, onS
             <h2>Strecke pro Tempozone</h2>
           </header>
           <ZoneBars
-            rows={m.speedZones.map((z) => ({ label: z.label, range: z.range, value: z.meters, display: `${fmt.int(z.meters)} m` }))}
+            rows={m.speedZones.map((z, i) => ({ label: z.label, range: speed.range(SPEED_ZONES[i].from, SPEED_ZONES[i].to), value: z.meters, display: `${fmt.int(z.meters)} m` }))}
           />
         </section>
         <section className="panel">
@@ -157,6 +176,8 @@ export default function PlayerPage({ track, metrics: m, all, choices, value, onS
           />
         </section>
       </div>
+
+      {notes}
 
       <section className="panel">
         <header className="panel-head">
@@ -193,10 +214,11 @@ export default function PlayerPage({ track, metrics: m, all, choices, value, onS
 
 function HalvesTable({ halves }: { halves: Metrics['halves'] }) {
   const [h1, h2] = halves;
+  const speed = useSpeedUnit();
   const rows: [string, (h: typeof h1) => number, (v: number) => string][] = [
     ['Strecke (km)', (h) => h.distanceKm, fmt.km],
     ['Intensität (m/min)', (h) => h.metersPerMin, fmt.int],
-    ['Top-Speed (km/h)', (h) => h.maxSpeedKmh, fmt.kmh],
+    [`Top-Speed (${speed.label})`, (h) => h.maxSpeedKmh, speed.num],
     ['Sprints', (h) => h.sprints, fmt.int],
     ['Antritte', (h) => h.accelerations, fmt.int],
     ['Ø Puls (bpm)', (h) => h.avgHr ?? 0, fmt.int],
