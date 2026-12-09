@@ -3,15 +3,22 @@ import { Bar, Line } from 'react-chartjs-2';
 import type { Metrics } from '../types';
 import { baseOptions, themeColors } from '../lib/chart';
 import { fmt } from '../lib/format';
-import { convertSpeed, formatPace, speedLabel, type SpeedUnit } from '../lib/units';
+import { convertSpeed, formatPace, formatSpeed, speedLabel, type SpeedUnit } from '../lib/units';
 
-// Tempo-Werte für ein Diagramm in der gewählten Einheit. Pace über 20 min/km gilt als Stehen (Lücke).
+// Langsamste Pace auf der Achse. Langsamere Minuten (fast Stehen) werden dort angezeigt statt als Lücke,
+// sonst wäre die Linie bei jeder ruhigen Minute unterbrochen. Lücken gibt es nur ohne Daten (Halbzeitpause).
+const PACE_AXIS_MAX = 20;
+
+// Tempo-Werte für ein Diagramm in der gewählten Einheit.
 const speedData = (m: Metrics, unit: SpeedUnit) =>
   m.series.map((s) => {
     if (s.kmh === null) return null;
-    const v = convertSpeed(s.kmh, unit);
-    return v === undefined || (unit === 'pace' && v > 20) ? null : v;
+    if (unit !== 'pace') return convertSpeed(s.kmh, unit) ?? null;
+    return Math.min(convertSpeed(s.kmh, unit) ?? PACE_AXIS_MAX, PACE_AXIS_MAX);
   });
+
+// Füllung unter der Tempo-Kurve: bei Pace ist die Achse umgedreht, gefüllt wird dann zum unteren Rand.
+const speedFill = (unit: SpeedUnit) => (unit === 'pace' ? 'end' : 'origin');
 
 const tick = new Intl.NumberFormat('de-AT', { maximumFractionDigits: 1 });
 
@@ -21,12 +28,17 @@ function speedAxis(unit: SpeedUnit, base: ReturnType<typeof baseOptions>['scales
     ...base,
     beginAtZero: unit !== 'pace',
     reverse: unit === 'pace',
+    ...(unit === 'pace' ? { max: PACE_AXIS_MAX } : {}),
     title: { display: true, text: speedLabel(unit) },
     ticks: { callback: (v: string | number) => (unit === 'pace' ? formatPace(Number(v)) : tick.format(Number(v))) },
   };
 }
 
-const speedTooltip = (unit: SpeedUnit) => (v: number) => `${unit === 'pace' ? formatPace(v) : fmt.kmh(v)} ${speedLabel(unit)}`;
+// Tooltip mit dem echten Wert der Minute (nicht dem am Achsenende abgeschnittenen).
+const speedTooltip = (unit: SpeedUnit, m: Metrics, index: number) => {
+  const kmh = m.series[index]?.kmh;
+  return kmh === null || kmh === undefined ? '–' : `${formatSpeed(kmh, unit)} ${speedLabel(unit)}`;
+};
 
 const minuteLabels = (m: Metrics[]) =>
   Array.from({ length: Math.max(...m.map((x) => x.series.length)) }, (_, i) => `${i}'`);
@@ -56,10 +68,10 @@ export const SpeedHrChart = memo(function SpeedHrChart({
               data: speedData(metrics, unit),
               borderColor: c.accent,
               backgroundColor: `${c.accent}22`,
-              fill: 'origin',
+              fill: speedFill(unit),
               borderWidth: 2,
               pointRadius: 0,
-              tension: 0.35,
+              cubicInterpolationMode: 'monotone', // schwingt nicht über die echten Werte (bzw. das Achsenende) hinaus
               yAxisID: 'y',
             },
             {
@@ -83,7 +95,7 @@ export const SpeedHrChart = memo(function SpeedHrChart({
               callbacks: {
                 label: (ctx) =>
                   ctx.dataset.yAxisID === 'y'
-                    ? ` Tempo: ${speedTooltip(unit)(ctx.parsed.y ?? 0)}`
+                    ? ` Tempo: ${speedTooltip(unit, metrics, ctx.dataIndex)}`
                     : ` Puls: ${fmt.int(ctx.parsed.y ?? 0)} bpm`,
               },
             },
@@ -129,13 +141,13 @@ export const CompareSpeedChart = memo(function CompareSpeedChart({
           datasets: [
             { label: a.name, data: speedData(a.metrics, unit), borderColor: c.accent, backgroundColor: c.accent },
             { label: b.name, data: speedData(b.metrics, unit), borderColor: c.second, backgroundColor: c.second },
-          ].map((d) => ({ ...d, borderWidth: 2, pointRadius: 0, tension: 0.35 })),
+          ].map((d) => ({ ...d, borderWidth: 2, pointRadius: 0, cubicInterpolationMode: 'monotone' as const })),
         }}
         options={{
           ...base,
           plugins: {
             ...base.plugins,
-            tooltip: { ...base.plugins.tooltip, callbacks: { label: (ctx) => ` ${ctx.dataset.label}: ${speedTooltip(unit)(ctx.parsed.y ?? 0)}` } },
+            tooltip: { ...base.plugins.tooltip, callbacks: { label: (ctx) => ` ${ctx.dataset.label}: ${speedTooltip(unit, ctx.datasetIndex === 0 ? a.metrics : b.metrics, ctx.dataIndex)}` } },
           },
           onHover: (_e, active) => onMinute?.(active.length ? active[0].index : null),
           scales: { ...base.scales, y: speedAxis(unit, base.scales.y) },
