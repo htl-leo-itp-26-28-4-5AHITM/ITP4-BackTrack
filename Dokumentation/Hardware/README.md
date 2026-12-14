@@ -66,6 +66,7 @@ Wichtig:
 - **Untere Ebene:** Lader und ESP32 liegen hinten, ihre USB-C-Buchsen gehen links und rechts durch die Wand. GPS, Pulssensor und IMU liegen vorne. Dazwischen verläuft ein Kabelkanal.
 - **Obere Ebene:** Der Zwischenboden (eigenes Druckteil, liegt auf Säulen und Randleisten) trägt den flachen 1000-mAh-Akku in einem Rahmen und den Schiebeschalter (rechte Wand).
 - Die GPS-Antenne klebt mit doppelseitigem Klebeband im Deckel (rechts neben dem Akku) und zeigt nach außen zum Himmel.
+- Oben im Deckel ist das BackTrack-Logo (BACK / Linie / TRACK) eingraviert: 48 × 19,5 mm, 0,6 mm tief. Die Konturen stehen in `cad/backtrack_logo_mm.json`.
 - Der Deckel rastet mit einem Rand und Rastnasen ein. Zum Öffnen dient die Griffmulde an der Vorderseite.
 - Druck: PETG, 0,2 mm Schichthöhe, Deckel mit der Oberseite nach unten. STL-Dateien liegen in `Dokumentation/Hardware/stl/`.
 

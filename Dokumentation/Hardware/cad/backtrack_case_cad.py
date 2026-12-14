@@ -91,8 +91,17 @@ lid = lid.union(lip)
 for s in (1, -1):
     lid = lid.union(box(30, 0.5, 0.45, 0, s * (IN_Y / 2 - 0.05), Z_RIM - 2.05))
 lid = lid.union(box(7.0, 0.8, 2.2, 25.8, -2.0 + 11.6, Z_RIM - 2.1))   # Anschlag GPS-Antenne
-txt = (cq.Workplane("XY").workplane(offset=Z_RIM + LID_T - 0.5)
-       .text("BACKTRACK", 6.5, 0.6, combine=False, halign="center", valign="center"))
-lid = lid.cut(txt)
+# Logo-Gravur (BACK / Linie / TRACK), 48 x 19,5 mm, 0,6 mm tief
+import json, os
+LOGO_DEPTH = 0.6
+LOGO = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "backtrack_logo_mm.json")))
+logo = None
+z0 = Z_RIM + LID_T - LOGO_DEPTH
+for part in LOGO:
+    body = cq.Workplane("XY").workplane(offset=z0).polyline(part["ext"]).close().extrude(LOGO_DEPTH + 1)
+    for h in part["holes"]:
+        body = body.cut(cq.Workplane("XY").workplane(offset=z0 - 1).polyline(h).close().extrude(LOGO_DEPTH + 3))
+    logo = body if logo is None else logo.union(body)
+lid = lid.cut(logo)
 
 parts = {"Gehaeuse_Unterteil": base, "Zwischenboden": shelf, "Gehaeuse_Deckel": lid}
