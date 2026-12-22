@@ -14,5 +14,13 @@ Schaltplan korrigieren
 
 Sensoranschlüsse checken ob es funktioniert(richtige signale usw.)
 
+Userstor getagt
+
+Aurfräumen von Scrumboard 
+
+Stunden doku fertigstellen bei SPrint termin 
+
+Backlog 
+
 21.1 Sprintreview
 
