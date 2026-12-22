@@ -37,6 +37,8 @@ Sparen bei mehreren Trackern: GY-521 im 5er-Pack 9,07 €, MAX30102 im 5er-Pack 
 
 ## Verdrahtung
 
+Der Schaltplan liegt unter `Dokumentation/BackTrack_Schaltplan.pdf` (als Bild: `BackTrack_Schaltplan.png`). `schaltplan_erzeugen.py` zeichnet ihn neu.
+
 | Von | Nach | Farbe im Modell |
 |---|---|---|
 | Akku + / – | TP4056 B+ / B– | rot / schwarz |
