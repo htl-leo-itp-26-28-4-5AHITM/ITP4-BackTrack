@@ -1,0 +1,18 @@
+BACKEND!! (Security)
+
+Dreischichtarchitektur (Sicherheitsaspekte)
+
+Architekturdiagramm (Backend, Frontend, Datenbank)
+
+Neue Test daten (Seriös)
+
+Kann die Ladebuxxe 5v von 3,7V Akku funktionieren und versorgen
+
+Spannungsversorgung für alles 
+
+Schaltplan korrigieren
+
+Sensoranschlüsse checken ob es funktioniert(richtige signale usw.)
+
+21.1 Sprintreview
+
